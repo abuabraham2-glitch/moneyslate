@@ -219,26 +219,29 @@ export function POdialog({
     setPreviewOpen(true);
   };
   const handleSend = async () => {
+    const v = vendors.find((x: any) => x.id === form.vendor_id);
+    const recipientEmail = v?.email?.trim();
+    if (form.vendor_id && !recipientEmail) { toast.error("Not sent: this vendor has no email address."); return; }
     const persistResult = await persist(); if (!persistResult) return;
     const id = persistResult.id;
-    const v = vendors.find((x: any) => x.id === form.vendor_id);
     const num = persistResult.poNumber;
     const pdf = buildPdf(num);
     const sendResult = await sendDocumentEmail({
-      type: "po", number: num, recipientEmail: v?.email, recipientName: v?.contact_name || v?.company_name,
+      type: "po", number: num, recipientEmail, recipientName: v?.contact_name || v?.company_name,
       subject: `Purchase Order ${num} from ${settings?.company_name || ""}`.trim(),
       pdf, filename: `${num}.pdf`,
       extra: { expected_delivery_date: form.expected_delivery_date, total },
     });
-    if (sendResult.ok) {
-      await supabase.from("purchase_orders")
-        .update({ status: "sent", date_sent: new Date().toISOString() })
-        .eq("id", id);
-      toast.success(sendResult.skipped ? "PDF generated (no webhook configured)" : "PO sent successfully");
+    if (sendResult.ok && !sendResult.skipped) {
+      const sentUpdate: any = { date_sent: new Date().toISOString() };
+      if (form.status !== "completed") sentUpdate.status = "sent";
+      const { error: sentError } = await supabase.from("purchase_orders").update(sentUpdate).eq("id", id);
+      if (sentError) toast.error(`Emailed to ${recipientEmail}, but could not mark it as sent: ${sentError.message}`);
+      else toast.success(`PO sent to ${recipientEmail}`);
       qc.invalidateQueries({ queryKey: ["purchase_orders"] });
       onOpenChange(false);
     } else {
-      toast.error(`Send failed: ${(sendResult as any).error || "Webhook returned " + (sendResult as any).status}`);
+      toast.error(sendResult.skipped ? "Not sent: no email webhook in Settings." : `Send failed: ${(sendResult as any).error || "Webhook returned " + (sendResult as any).status}`);
     }
   };
 

@@ -59,7 +59,7 @@ export function InvoiceDialog({
 
   const { data: clients = [] } = useQuery({
     queryKey: ["clients-mini"],
-    queryFn: async () => (await supabase.from("clients").select("id,company_name,contact_email,payment_terms,billing_street,billing_city,billing_state,billing_zip,contact_name,contact_phone").order("company_name")).data || [],
+    queryFn: async () => (await supabase.from("clients").select("id,company_name,contact_email,ap_contact_name,ap_contact_email,payment_terms,billing_street,billing_city,billing_state,billing_zip,contact_name,contact_phone").order("company_name")).data || [],
   });
   const { data: productsList = [] } = useQuery({
     queryKey: ["products_services"],
@@ -121,7 +121,7 @@ export function InvoiceDialog({
         }
       }
       if (k === "issue_date") {
-        next.due_date = v as string;
+        next.due_date = addDaysFromTerms(v as string, next.payment_terms || "Due Upon Receipt");
       }
       if (k === "payment_terms" && p.id) {
         next.due_date = addDaysFromTerms(next.issue_date, v as string);
@@ -212,25 +212,34 @@ export function InvoiceDialog({
   };
 
   const handleSend = async () => {
-    const persistResult = await persist("sent");
+    const c = clients.find((c: any) => c.id === form.client_id);
+    // Invoices go to accounts payable when we have that email, otherwise to the main contact.
+    const apEmail = c?.ap_contact_email?.trim();
+    const recipientEmail = apEmail || c?.contact_email?.trim();
+    const recipientName = (apEmail ? c?.ap_contact_name : c?.contact_name) || c?.company_name;
+    if (form.client_id && !recipientEmail) { toast.error("Not sent: this client has no email address."); return; }
+    const persistResult = await persist();
     if (!persistResult) return;
     const id = persistResult.id;
-    const c = clients.find((c: any) => c.id === form.client_id);
     const num = (await supabase.from("invoices").select("invoice_number").eq("id", id).single()).data?.invoice_number || "INV";
     const pdf = buildPdf(num);
     const sendResult = await sendDocumentEmail({
-      type: "invoice", number: num, recipientEmail: c?.contact_email, recipientName: c?.contact_name || c?.company_name,
+      type: "invoice", number: num, recipientEmail, recipientName,
       subject: `Invoice ${num} from ${settings?.company_name || ""}`.trim(),
       pdf, filename: `${num}.pdf`,
       extra: { due_date: form.due_date, total },
     });
-    if (sendResult.ok) {
-      await supabase.from("invoices").update({ date_sent: new Date().toISOString() }).eq("id", id);
-      toast.success(sendResult.skipped ? "PDF generated (no webhook configured)" : "Invoice sent");
+    if (sendResult.ok && !sendResult.skipped) {
+      // Mark as sent only after the email went out. Never turn a paid invoice back to sent.
+      const sentUpdate: any = { date_sent: new Date().toISOString() };
+      if (form.status !== "paid") sentUpdate.status = "sent";
+      const { error: sentError } = await supabase.from("invoices").update(sentUpdate).eq("id", id);
+      if (sentError) toast.error(`Emailed to ${recipientEmail}, but could not mark it as sent: ${sentError.message}`);
+      else toast.success(`Invoice sent to ${recipientEmail}`);
       qc.invalidateQueries({ queryKey: ["invoices"] });
       onOpenChange(false);
     } else {
-      toast.error(`Send failed: ${(sendResult as any).error || "Webhook returned " + (sendResult as any).status}`);
+      toast.error(sendResult.skipped ? "Not sent: no email webhook in Settings." : `Send failed: ${(sendResult as any).error || "Webhook returned " + (sendResult as any).status}`);
     }
   };
 

@@ -9,89 +9,44 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as LoginRouteImport } from './routes/login'
-import { Route as AppRouteImport } from './routes/_app'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as ApiInvoiceStatusRouteImport } from './routes/api.invoice-status'
-import { Route as ApiCommandCenterRouteImport } from './routes/api.command-center'
-import { Route as AppVendorsRouteImport } from './routes/_app.vendors'
-import { Route as AppSettingsRouteImport } from './routes/_app.settings'
-import { Route as AppReportsRouteImport } from './routes/_app.reports'
-import { Route as AppReconciliationRouteImport } from './routes/_app.reconciliation'
-import { Route as AppPurchaseOrdersRouteImport } from './routes/_app.purchase-orders'
-import { Route as AppInvoicesRouteImport } from './routes/_app.invoices'
-import { Route as AppExpensesRouteImport } from './routes/_app.expenses'
-import { Route as AppDashboardRouteImport } from './routes/_app.dashboard'
-import { Route as AppClientsRouteImport } from './routes/_app.clients'
+import { Route as AppRouteImport } from './routes/_app'
+import { Route as LoginRouteImport } from './routes/login'
 import { Route as AppBillsRouteImport } from './routes/_app.bills'
-import { Route as AppVendorsIdRouteImport } from './routes/_app.vendors_.$id'
-import { Route as AppPurchaseOrdersIdRouteImport } from './routes/_app.purchase-orders.$id'
-import { Route as AppInvoicesIdRouteImport } from './routes/_app.invoices.$id'
-import { Route as AppClientsIdRouteImport } from './routes/_app.clients_.$id'
+import { Route as AppClientsRouteImport } from './routes/_app.clients'
+import { Route as AppDashboardRouteImport } from './routes/_app.dashboard'
+import { Route as AppExpensesRouteImport } from './routes/_app.expenses'
+import { Route as AppInvoicesRouteImport } from './routes/_app.invoices'
+import { Route as AppPurchaseOrdersRouteImport } from './routes/_app.purchase-orders'
+import { Route as AppReconciliationRouteImport } from './routes/_app.reconciliation'
+import { Route as AppReportsRouteImport } from './routes/_app.reports'
+import { Route as AppSettingsRouteImport } from './routes/_app.settings'
+import { Route as AppVendorsRouteImport } from './routes/_app.vendors'
+import { Route as ApiCommandCenterRouteImport } from './routes/api.command-center'
+import { Route as ApiInvoiceStatusRouteImport } from './routes/api.invoice-status'
 import { Route as AppBillsIdRouteImport } from './routes/_app.bills.$id'
+import { Route as AppClientsIdRouteImport } from './routes/_app.clients_.$id'
+import { Route as AppInvoicesIdRouteImport } from './routes/_app.invoices.$id'
+import { Route as AppPurchaseOrdersIdRouteImport } from './routes/_app.purchase-orders.$id'
+import { Route as AppVendorsIdRouteImport } from './routes/_app.vendors_.$id'
 
-const LoginRoute = LoginRouteImport.update({
-  id: '/login',
-  path: '/login',
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppRoute = AppRouteImport.update({
   id: '/_app',
   getParentRoute: () => rootRouteImport,
 } as any)
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiInvoiceStatusRoute = ApiInvoiceStatusRouteImport.update({
-  id: '/api/invoice-status',
-  path: '/api/invoice-status',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiCommandCenterRoute = ApiCommandCenterRouteImport.update({
-  id: '/api/command-center',
-  path: '/api/command-center',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AppVendorsRoute = AppVendorsRouteImport.update({
-  id: '/vendors',
-  path: '/vendors',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppSettingsRoute = AppSettingsRouteImport.update({
-  id: '/settings',
-  path: '/settings',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppReportsRoute = AppReportsRouteImport.update({
-  id: '/reports',
-  path: '/reports',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppReconciliationRoute = AppReconciliationRouteImport.update({
-  id: '/reconciliation',
-  path: '/reconciliation',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppPurchaseOrdersRoute = AppPurchaseOrdersRouteImport.update({
-  id: '/purchase-orders',
-  path: '/purchase-orders',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppInvoicesRoute = AppInvoicesRouteImport.update({
-  id: '/invoices',
-  path: '/invoices',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppExpensesRoute = AppExpensesRouteImport.update({
-  id: '/expenses',
-  path: '/expenses',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppDashboardRoute = AppDashboardRouteImport.update({
-  id: '/dashboard',
-  path: '/dashboard',
+const AppBillsRoute = AppBillsRouteImport.update({
+  id: '/bills',
+  path: '/bills',
   getParentRoute: () => AppRoute,
 } as any)
 const AppClientsRoute = AppClientsRouteImport.update({
@@ -99,35 +54,80 @@ const AppClientsRoute = AppClientsRouteImport.update({
   path: '/clients',
   getParentRoute: () => AppRoute,
 } as any)
-const AppBillsRoute = AppBillsRouteImport.update({
-  id: '/bills',
-  path: '/bills',
+const AppDashboardRoute = AppDashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
   getParentRoute: () => AppRoute,
 } as any)
-const AppVendorsIdRoute = AppVendorsIdRouteImport.update({
-  id: '/vendors_/$id',
-  path: '/vendors/$id',
+const AppExpensesRoute = AppExpensesRouteImport.update({
+  id: '/expenses',
+  path: '/expenses',
   getParentRoute: () => AppRoute,
 } as any)
-const AppPurchaseOrdersIdRoute = AppPurchaseOrdersIdRouteImport.update({
-  id: '/$id',
-  path: '/$id',
-  getParentRoute: () => AppPurchaseOrdersRoute,
+const AppInvoicesRoute = AppInvoicesRouteImport.update({
+  id: '/invoices',
+  path: '/invoices',
+  getParentRoute: () => AppRoute,
 } as any)
-const AppInvoicesIdRoute = AppInvoicesIdRouteImport.update({
+const AppPurchaseOrdersRoute = AppPurchaseOrdersRouteImport.update({
+  id: '/purchase-orders',
+  path: '/purchase-orders',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppReconciliationRoute = AppReconciliationRouteImport.update({
+  id: '/reconciliation',
+  path: '/reconciliation',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppReportsRoute = AppReportsRouteImport.update({
+  id: '/reports',
+  path: '/reports',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSettingsRoute = AppSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppVendorsRoute = AppVendorsRouteImport.update({
+  id: '/vendors',
+  path: '/vendors',
+  getParentRoute: () => AppRoute,
+} as any)
+const ApiCommandCenterRoute = ApiCommandCenterRouteImport.update({
+  id: '/api/command-center',
+  path: '/api/command-center',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiInvoiceStatusRoute = ApiInvoiceStatusRouteImport.update({
+  id: '/api/invoice-status',
+  path: '/api/invoice-status',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppBillsIdRoute = AppBillsIdRouteImport.update({
   id: '/$id',
   path: '/$id',
-  getParentRoute: () => AppInvoicesRoute,
+  getParentRoute: () => AppBillsRoute,
 } as any)
 const AppClientsIdRoute = AppClientsIdRouteImport.update({
   id: '/clients_/$id',
   path: '/clients/$id',
   getParentRoute: () => AppRoute,
 } as any)
-const AppBillsIdRoute = AppBillsIdRouteImport.update({
+const AppInvoicesIdRoute = AppInvoicesIdRouteImport.update({
   id: '/$id',
   path: '/$id',
-  getParentRoute: () => AppBillsRoute,
+  getParentRoute: () => AppInvoicesRoute,
+} as any)
+const AppPurchaseOrdersIdRoute = AppPurchaseOrdersIdRouteImport.update({
+  id: '/$id',
+  path: '/$id',
+  getParentRoute: () => AppPurchaseOrdersRoute,
+} as any)
+const AppVendorsIdRoute = AppVendorsIdRouteImport.update({
+  id: '/vendors_/$id',
+  path: '/vendors/$id',
+  getParentRoute: () => AppRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
@@ -272,11 +272,11 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/login': {
-      id: '/login'
-      path: '/login'
-      fullPath: '/login'
-      preLoaderRoute: typeof LoginRouteImport
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_app': {
@@ -286,81 +286,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/invoice-status': {
-      id: '/api/invoice-status'
-      path: '/api/invoice-status'
-      fullPath: '/api/invoice-status'
-      preLoaderRoute: typeof ApiInvoiceStatusRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/command-center': {
-      id: '/api/command-center'
-      path: '/api/command-center'
-      fullPath: '/api/command-center'
-      preLoaderRoute: typeof ApiCommandCenterRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_app/vendors': {
-      id: '/_app/vendors'
-      path: '/vendors'
-      fullPath: '/vendors'
-      preLoaderRoute: typeof AppVendorsRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/settings': {
-      id: '/_app/settings'
-      path: '/settings'
-      fullPath: '/settings'
-      preLoaderRoute: typeof AppSettingsRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/reports': {
-      id: '/_app/reports'
-      path: '/reports'
-      fullPath: '/reports'
-      preLoaderRoute: typeof AppReportsRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/reconciliation': {
-      id: '/_app/reconciliation'
-      path: '/reconciliation'
-      fullPath: '/reconciliation'
-      preLoaderRoute: typeof AppReconciliationRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/purchase-orders': {
-      id: '/_app/purchase-orders'
-      path: '/purchase-orders'
-      fullPath: '/purchase-orders'
-      preLoaderRoute: typeof AppPurchaseOrdersRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/invoices': {
-      id: '/_app/invoices'
-      path: '/invoices'
-      fullPath: '/invoices'
-      preLoaderRoute: typeof AppInvoicesRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/expenses': {
-      id: '/_app/expenses'
-      path: '/expenses'
-      fullPath: '/expenses'
-      preLoaderRoute: typeof AppExpensesRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/dashboard': {
-      id: '/_app/dashboard'
-      path: '/dashboard'
-      fullPath: '/dashboard'
-      preLoaderRoute: typeof AppDashboardRouteImport
+    '/_app/bills': {
+      id: '/_app/bills'
+      path: '/bills'
+      fullPath: '/bills'
+      preLoaderRoute: typeof AppBillsRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/clients': {
@@ -370,33 +307,82 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppClientsRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/bills': {
-      id: '/_app/bills'
-      path: '/bills'
-      fullPath: '/bills'
-      preLoaderRoute: typeof AppBillsRouteImport
+    '/_app/dashboard': {
+      id: '/_app/dashboard'
+      path: '/dashboard'
+      fullPath: '/dashboard'
+      preLoaderRoute: typeof AppDashboardRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/vendors_/$id': {
-      id: '/_app/vendors_/$id'
-      path: '/vendors/$id'
-      fullPath: '/vendors/$id'
-      preLoaderRoute: typeof AppVendorsIdRouteImport
+    '/_app/expenses': {
+      id: '/_app/expenses'
+      path: '/expenses'
+      fullPath: '/expenses'
+      preLoaderRoute: typeof AppExpensesRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/purchase-orders/$id': {
-      id: '/_app/purchase-orders/$id'
-      path: '/$id'
-      fullPath: '/purchase-orders/$id'
-      preLoaderRoute: typeof AppPurchaseOrdersIdRouteImport
-      parentRoute: typeof AppPurchaseOrdersRoute
+    '/_app/invoices': {
+      id: '/_app/invoices'
+      path: '/invoices'
+      fullPath: '/invoices'
+      preLoaderRoute: typeof AppInvoicesRouteImport
+      parentRoute: typeof AppRoute
     }
-    '/_app/invoices/$id': {
-      id: '/_app/invoices/$id'
+    '/_app/purchase-orders': {
+      id: '/_app/purchase-orders'
+      path: '/purchase-orders'
+      fullPath: '/purchase-orders'
+      preLoaderRoute: typeof AppPurchaseOrdersRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/reconciliation': {
+      id: '/_app/reconciliation'
+      path: '/reconciliation'
+      fullPath: '/reconciliation'
+      preLoaderRoute: typeof AppReconciliationRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/reports': {
+      id: '/_app/reports'
+      path: '/reports'
+      fullPath: '/reports'
+      preLoaderRoute: typeof AppReportsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/settings': {
+      id: '/_app/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof AppSettingsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/vendors': {
+      id: '/_app/vendors'
+      path: '/vendors'
+      fullPath: '/vendors'
+      preLoaderRoute: typeof AppVendorsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/api/command-center': {
+      id: '/api/command-center'
+      path: '/api/command-center'
+      fullPath: '/api/command-center'
+      preLoaderRoute: typeof ApiCommandCenterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/invoice-status': {
+      id: '/api/invoice-status'
+      path: '/api/invoice-status'
+      fullPath: '/api/invoice-status'
+      preLoaderRoute: typeof ApiInvoiceStatusRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_app/bills/$id': {
+      id: '/_app/bills/$id'
       path: '/$id'
-      fullPath: '/invoices/$id'
-      preLoaderRoute: typeof AppInvoicesIdRouteImport
-      parentRoute: typeof AppInvoicesRoute
+      fullPath: '/bills/$id'
+      preLoaderRoute: typeof AppBillsIdRouteImport
+      parentRoute: typeof AppBillsRoute
     }
     '/_app/clients_/$id': {
       id: '/_app/clients_/$id'
@@ -405,12 +391,26 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppClientsIdRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/bills/$id': {
-      id: '/_app/bills/$id'
+    '/_app/invoices/$id': {
+      id: '/_app/invoices/$id'
       path: '/$id'
-      fullPath: '/bills/$id'
-      preLoaderRoute: typeof AppBillsIdRouteImport
-      parentRoute: typeof AppBillsRoute
+      fullPath: '/invoices/$id'
+      preLoaderRoute: typeof AppInvoicesIdRouteImport
+      parentRoute: typeof AppInvoicesRoute
+    }
+    '/_app/purchase-orders/$id': {
+      id: '/_app/purchase-orders/$id'
+      path: '/$id'
+      fullPath: '/purchase-orders/$id'
+      preLoaderRoute: typeof AppPurchaseOrdersIdRouteImport
+      parentRoute: typeof AppPurchaseOrdersRoute
+    }
+    '/_app/vendors_/$id': {
+      id: '/_app/vendors_/$id'
+      path: '/vendors/$id'
+      fullPath: '/vendors/$id'
+      preLoaderRoute: typeof AppVendorsIdRouteImport
+      parentRoute: typeof AppRoute
     }
   }
 }

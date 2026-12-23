@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { addDaysFromTerms } from "@/lib/format";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -187,8 +188,9 @@ export const Route = createFileRoute("/api/command-center")({
               ap_contact_name: body.ap_contact?.name,
               ap_contact_email: body.ap_contact?.email,
               ap_contact_phone: body.ap_contact?.phone,
-              payment_terms: body.payment_terms || "Due Upon Receipt",
             };
+            // Only change terms when they are actually sent. Never reset an existing client's terms.
+            if (body.payment_terms) payload.payment_terms = body.payment_terms;
             if (typeof body.archived === "boolean") {
               payload.archived = body.archived;
             }
@@ -209,7 +211,7 @@ export const Route = createFileRoute("/api/command-center")({
               if (error) return err(error.message, 500);
               return ok({ success: true, id: data.id, action: "updated" });
             } else {
-              const { data, error } = await supabaseAdmin.from("clients").insert(payload).select().single();
+              const { data, error } = await supabaseAdmin.from("clients").insert({ ...payload, payment_terms: payload.payment_terms || "Due Upon Receipt" }).select().single();
               if (error) return err(error.message, 500);
               return ok({ success: true, id: data.id, action: "created" });
             }
@@ -218,7 +220,7 @@ export const Route = createFileRoute("/api/command-center")({
           if (action === "create_invoice") {
             const { data: client } = await supabaseAdmin
               .from("clients")
-              .select("id")
+              .select("id, payment_terms")
               .eq("external_id", body.client_external_id)
               .maybeSingle();
             if (!client) return err("Client not found", 404);
@@ -236,14 +238,19 @@ export const Route = createFileRoute("/api/command-center")({
 
             const subtotal = round2(built.lines.reduce((s, l) => s + l.line_total, 0));
 
+            const paymentTerms = body.payment_terms || client.payment_terms || "Due Upon Receipt";
+            const issueDate = new Date().toISOString().slice(0, 10);
+            const dueDate = body.due_date || addDaysFromTerms(issueDate, paymentTerms);
+
             const { data: inv, error } = await supabaseAdmin
               .from("invoices")
               .insert({
                 invoice_number,
                 client_id: client.id,
                 client_po_number: body.client_po_number,
-                due_date: body.due_date,
-                payment_terms: body.payment_terms,
+                issue_date: issueDate,
+                due_date: dueDate,
+                payment_terms: paymentTerms,
                 subtotal,
                 total: subtotal,
                 status: "draft",

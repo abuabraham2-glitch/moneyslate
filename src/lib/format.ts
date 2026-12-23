@@ -32,7 +32,8 @@ export function isOverdue(dueDate: string | null | undefined, status: string): b
 }
 
 export function addDaysFromTerms(issueDate: string, terms: string | null | undefined): string {
-  const days = parseInt(((terms || "Net 30").match(/\d+/) || ["30"])[0], 10);
+  // "Net 30" = 30 days. Terms with no number ("Due Upon Receipt") are due the same day.
+  const days = parseInt(((terms || "Net 30").match(/\d+/) || ["0"])[0], 10);
   const d = new Date(issueDate + "T00:00:00");
   d.setDate(d.getDate() + days);
   return d.toISOString().slice(0, 10);

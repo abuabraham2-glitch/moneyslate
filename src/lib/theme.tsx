@@ -1,38 +1,18 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect } from "react";
 
 type Theme = "light" | "dark" | "system";
-const ThemeCtx = createContext<{ theme: Theme; setTheme: (t: Theme) => void }>({
-  theme: "system",
+const darkTheme: { theme: Theme; setTheme: (t: Theme) => void } = {
+  theme: "dark",
   setTheme: () => {},
-});
+};
+const ThemeCtx = createContext(darkTheme);
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setTheme] = useState<Theme>("system");
-
   useEffect(() => {
-    const stored = (localStorage.getItem("theme") as Theme) || "system";
-    setTheme(stored);
+    document.documentElement.classList.add("dark");
   }, []);
 
-  useEffect(() => {
-    const root = document.documentElement;
-    const apply = (t: Theme) => {
-      const dark =
-        t === "dark" ||
-        (t === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
-      root.classList.toggle("dark", dark);
-    };
-    apply(theme);
-    localStorage.setItem("theme", theme);
-    if (theme === "system") {
-      const mq = window.matchMedia("(prefers-color-scheme: dark)");
-      const handler = () => apply("system");
-      mq.addEventListener("change", handler);
-      return () => mq.removeEventListener("change", handler);
-    }
-  }, [theme]);
-
-  return <ThemeCtx.Provider value={{ theme, setTheme }}>{children}</ThemeCtx.Provider>;
+  return <ThemeCtx.Provider value={darkTheme}>{children}</ThemeCtx.Provider>;
 }
 
 export const useTheme = () => useContext(ThemeCtx);

@@ -1,8 +1,7 @@
 import { createFileRoute, Outlet, redirect, Link, useRouterState, useNavigate } from "@tanstack/react-router";
 import { useAuth } from "@/lib/auth";
-import { useTheme } from "@/lib/theme";
 import { supabase } from "@/integrations/supabase/client";
-import { LogOut, Sun, Moon, Monitor, Menu, X } from "lucide-react";
+import { LogOut, Menu, X } from "lucide-react";
 import {
   ClientsIcon, VendorsIcon, InvoicesIcon, PurchaseOrdersIcon,
   BillsIcon, ExpensesIcon, ReconciliationIcon, ReportsIcon, SettingsIcon,
@@ -15,9 +14,6 @@ const DashboardNavIcon = ({ size = 36 }: { size?: number }) => (
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 
 export const Route = createFileRoute("/_app")({
   component: AppLayout,
@@ -129,7 +125,6 @@ function NavLink({ to, label, icon: Icon, onClick }: { to: string; label: string
 
 function UserMenu() {
   const { session } = useAuth();
-  const { theme, setTheme } = useTheme();
   const nav = useNavigate();
   return (
     <div className="p-3 space-y-2" style={{ borderTop: "1px solid rgba(212, 229, 210, 0.1)" }}>
@@ -145,19 +140,6 @@ function UserMenu() {
         </div>
       </div>
       <div className="flex gap-1">
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="sm" className="flex-1 justify-start hover:bg-transparent" style={{ color: "#A39E96" }}>
-              {theme === "light" ? <Sun className="h-4 w-4 mr-2" /> : theme === "dark" ? <Moon className="h-4 w-4 mr-2" /> : <Monitor className="h-4 w-4 mr-2" />}
-              Theme
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start">
-            <DropdownMenuItem onClick={() => setTheme("light")}><Sun className="h-4 w-4 mr-2" /> Light</DropdownMenuItem>
-            <DropdownMenuItem onClick={() => setTheme("dark")}><Moon className="h-4 w-4 mr-2" /> Dark</DropdownMenuItem>
-            <DropdownMenuItem onClick={() => setTheme("system")}><Monitor className="h-4 w-4 mr-2" /> System</DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
         <Button
           variant="ghost"
           size="sm"

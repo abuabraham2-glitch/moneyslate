@@ -37,6 +37,15 @@ type OrderItem = {
   quantity?: number | string | null;
 };
 
+// A finished line from the Command Center (body.lines). Print lines point at an entry of body.items.
+type GivenLine = {
+  product?: string;
+  quantity?: number;
+  rate?: number;
+  item_index?: number | null;
+  description?: string | null;
+};
+
 // Build the two-line Print description from an item's component fields.
 // PO includes the client name on line 1; invoice does not.
 function buildItemDescription(item: OrderItem, includeClient: boolean, clientName?: string | null): string {
@@ -72,7 +81,8 @@ function getItems(body: any): { items: OrderItem[]; legacy: boolean } {
 }
 
 /**
- * Build all line items: one Print line per order item, then the 4 shared charge
+ * When body.lines is sent, those lines are saved as given. Otherwise (older format)
+ * build all line items: one Print line per order item, then the 4 shared charge
  * lines (Setup Charge, Screen, Screen Change, Film) once, each qty 1.
  * rateField: "default_price" (invoice) or "default_cost" (PO).
  * forcePrintRateZero: true for invoices (Print price filled manually).
@@ -104,6 +114,31 @@ async function buildLines(opts: {
 
   const lines: BuiltLine[] = [];
   let sort = 0;
+
+  // The Command Center sends finished lines. Save them as given: no prices are worked out here.
+  if (opts.body.lines !== undefined) {
+    if (!Array.isArray(opts.body.lines) || opts.body.lines.length === 0) return { error: "lines must be a non-empty list" };
+    for (const line of opts.body.lines as GivenLine[]) {
+      const product = byName.get(String(line?.product ?? ""));
+      if (!product) return { error: `Unknown product in lines: ${line?.product}` };
+      const { quantity, rate } = line;
+      if (typeof quantity !== "number" || !Number.isFinite(quantity) || quantity <= 0) {
+        return { error: `Bad quantity for ${line.product}` };
+      }
+      if (typeof rate !== "number" || !Number.isFinite(rate) || rate < 0) return { error: `Bad rate for ${line.product}` };
+      const item = line.item_index == null ? undefined : items[line.item_index];
+      if (line.item_index != null && !item) return { error: `Unknown item for ${line.product}` };
+      lines.push({
+        product_service_id: product.id,
+        description: item ? buildItemDescription(item, opts.includeClient, clientName) : line.description || null,
+        quantity,
+        rate,
+        line_total: round2(quantity * rate),
+        sort_order: sort++,
+      });
+    }
+    return { lines };
+  }
 
   // One Print line per item.
   const printProduct = byName.get(PRINT);

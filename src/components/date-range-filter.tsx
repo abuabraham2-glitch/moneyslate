@@ -1,5 +1,6 @@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useState } from "react";
+import { todayPacific } from "@/lib/format";
 
 export type DateRange = { from: string; to: string; preset: string };
 
@@ -14,11 +15,11 @@ export function getPresetRange(preset: string): { from: string; to: string } {
     case "last_month":
       return { from: fmt(new Date(y, m - 1, 1)), to: fmt(new Date(y, m, 0)) };
     case "ytd":
-      return { from: fmt(new Date(y, 0, 1)), to: fmt(now) };
+      return { from: fmt(new Date(y, 0, 1)), to: todayPacific() };
     case "last_year":
       return { from: fmt(new Date(y - 1, 0, 1)), to: fmt(new Date(y - 1, 11, 31)) };
     default:
-      return { from: fmt(new Date(y, 0, 1)), to: fmt(now) };
+      return { from: fmt(new Date(y, 0, 1)), to: todayPacific() };
   }
 }
 

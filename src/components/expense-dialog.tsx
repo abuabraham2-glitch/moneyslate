@@ -15,6 +15,7 @@ import {
 import { shouldAllowDialogClose } from "@/lib/dialog";
 import { logActivity } from "@/lib/activity";
 import { Paperclip, X } from "lucide-react";
+import { todayPacific } from "@/lib/format";
 
 type ExpenseForm = {
   id?: string;
@@ -39,7 +40,7 @@ export function ExpenseDialog({
   onSaved?: (id: string) => void;
 }) {
   const qc = useQueryClient();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayPacific();
   const blank: ExpenseForm = { expense_date: today, vendor_name: "", category_id: "", amount: 0, payment_method: "", receipt_url: "", notes: "" };
 
   const [form, setForm] = useState<ExpenseForm>(blank);

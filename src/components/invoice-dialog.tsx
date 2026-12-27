@@ -11,7 +11,7 @@ import { LineItemEditor, type LineItem } from "@/components/line-item-editor";
 import { EntityCombobox } from "@/components/entity-combobox";
 import { TermsCombobox } from "@/components/terms-combobox";
 import { NumberInput } from "@/components/number-input";
-import { addDaysFromTerms, formatCurrency } from "@/lib/format";
+import { addDaysFromTerms, formatCurrency, todayPacific } from "@/lib/format";
 import { generatePDF } from "@/lib/pdf";
 import { sendDocumentEmail } from "@/lib/send";
 import { logActivity } from "@/lib/activity";
@@ -42,7 +42,7 @@ export function InvoiceDialog({
   invoiceId?: string | null;
 }) {
   const qc = useQueryClient();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayPacific();
 
   const [form, setForm] = useState<InvoiceForm>({
     client_id: null,

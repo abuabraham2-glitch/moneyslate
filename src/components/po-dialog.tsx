@@ -10,7 +10,7 @@ import { toast } from "sonner";
 import { LineItemEditor, type LineItem } from "@/components/line-item-editor";
 import { EntityCombobox } from "@/components/entity-combobox";
 import { StateSelect } from "@/components/state-select";
-import { formatCurrency } from "@/lib/format";
+import { formatCurrency, todayPacific } from "@/lib/format";
 import { generatePDF } from "@/lib/pdf";
 import { sendDocumentEmail } from "@/lib/send";
 import { logActivity } from "@/lib/activity";
@@ -59,7 +59,7 @@ export function POdialog({
   poId?: string | null;
 }) {
   const qc = useQueryClient();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayPacific();
   const addDays = (iso: string, days: number) => {
     const d = new Date(iso + "T00:00:00");
     d.setDate(d.getDate() + days);

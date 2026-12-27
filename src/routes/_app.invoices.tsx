@@ -10,7 +10,7 @@ import { Plus, Search, MoreHorizontal, ArrowUp, ArrowDown, ArrowUpDown } from "l
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
-import { formatCurrency, formatDate } from "@/lib/format";
+import { formatCurrency, formatDate, todayPacific } from "@/lib/format";
 import { StatusBadge } from "@/components/status-badge";
 import { InvoiceDialog } from "@/components/invoice-dialog";
 import { MemoCell } from "@/components/memo-cell";
@@ -114,7 +114,7 @@ function InvoicesPage() {
     const { data: lines } = await supabase.from("invoice_line_items").select("*").eq("invoice_id", id).order("sort_order");
     if (!inv) return;
     const { data: numRow } = await supabase.rpc("get_next_invoice_number");
-    const today = new Date().toISOString().slice(0, 10);
+    const today = todayPacific();
     const { data: copy, error } = await supabase.from("invoices").insert({
       invoice_number: numRow as unknown as string,
       client_id: inv.client_id, client_po_number: inv.client_po_number, payment_terms: inv.payment_terms,

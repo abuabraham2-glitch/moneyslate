@@ -10,7 +10,7 @@ import { Plus, Search, MoreHorizontal, ArrowUp, ArrowDown, ArrowUpDown } from "l
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
-import { formatCurrency, formatDate } from "@/lib/format";
+import { formatCurrency, formatDate, todayPacific } from "@/lib/format";
 import { StatusBadge } from "@/components/status-badge";
 import { POdialog } from "@/components/po-dialog";
 import { MemoCell } from "@/components/memo-cell";
@@ -120,7 +120,7 @@ function POPage() {
     const { data: lines } = await supabase.from("po_line_items").select("*").eq("po_id", id).order("sort_order");
     if (!po) return;
     const { data: numRow } = await supabase.rpc("get_next_po_number");
-    const today = new Date().toISOString().slice(0, 10);
+    const today = todayPacific();
     const { data: copy, error } = await supabase.from("purchase_orders").insert({
       po_number: numRow as unknown as string,
       vendor_id: po.vendor_id, internal_po_number: po.internal_po_number,

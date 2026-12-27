@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { todayPacific } from "@/lib/format";
 
 export type PaymentInfo = { date_paid: string; payment_method: string; payment_notes?: string };
 
@@ -15,7 +16,7 @@ export function MarkPaidDialog({
   onConfirm: (info: PaymentInfo) => Promise<void> | void;
   title?: string;
 }) {
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(todayPacific());
   const [method, setMethod] = useState("ACH");
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);

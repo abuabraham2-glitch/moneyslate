@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { addDaysFromTerms } from "@/lib/format";
+import { addDaysFromTerms, todayPacific } from "@/lib/format";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -274,7 +274,7 @@ export const Route = createFileRoute("/api/command-center")({
             const subtotal = round2(built.lines.reduce((s, l) => s + l.line_total, 0));
 
             const paymentTerms = body.payment_terms || client.payment_terms || "Due Upon Receipt";
-            const issueDate = new Date().toISOString().slice(0, 10);
+            const issueDate = todayPacific();
             const dueDate = body.due_date || addDaysFromTerms(issueDate, paymentTerms);
 
             const { data: inv, error } = await supabaseAdmin
@@ -336,6 +336,7 @@ export const Route = createFileRoute("/api/command-center")({
               .insert({
                 po_number,
                 vendor_id: vendor.id,
+                issue_date: todayPacific(),
                 internal_po_number: po_number,
                 expected_delivery_date: body.expected_delivery_date,
                 ship_to_name: body.ship_to?.name,

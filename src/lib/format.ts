@@ -25,10 +25,22 @@ export function formatDateInput(d: string | Date | null | undefined): string {
   return date.toISOString().slice(0, 10);
 }
 
+/** Today's date in California as YYYY-MM-DD. toISOString() would give tomorrow's date from 4pm Pacific. */
+export function todayPacific(): string {
+  return new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
+}
+
+/** Adds days to a YYYY-MM-DD date. */
+export function addDays(isoDate: string, days: number): string {
+  const d = new Date(isoDate + "T00:00:00Z");
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
 export function isOverdue(dueDate: string | null | undefined, status: string): boolean {
   if (!dueDate) return false;
   if (status === "paid") return false;
-  return new Date(dueDate) < new Date(new Date().toISOString().slice(0, 10));
+  return new Date(dueDate) < new Date(todayPacific());
 }
 
 export function addDaysFromTerms(issueDate: string, terms: string | null | undefined): string {

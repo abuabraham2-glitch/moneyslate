@@ -2,6 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
+import { addDays, todayPacific } from "@/lib/format";
 
 export const Route = createFileRoute("/_app/dashboard")({ component: Dashboard });
 
@@ -44,8 +45,8 @@ function Dashboard() {
   const { data: actions } = useQuery({
     queryKey: ["dash-actions"],
     queryFn: async () => {
-      const today = new Date().toISOString().slice(0, 10);
-      const in14 = new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
+      const today = todayPacific();
+      const in14 = addDays(today, 14);
 
       const [draftsRes, billsRes] = await Promise.all([
         supabase
@@ -76,11 +77,9 @@ function Dashboard() {
   const { data: kpis } = useQuery({
     queryKey: ["dash-kpis"],
     queryFn: async () => {
-      const start = new Date();
-      start.setDate(1);
-      const startStr = start.toISOString().slice(0, 10);
-      const today = new Date().toISOString().slice(0, 10);
-      const in30 = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+      const today = todayPacific();
+      const startStr = today.slice(0, 8) + "01";
+      const in30 = addDays(today, 30);
 
       const [invMonth, billsMonth, expMonth, openInv, billsDue] = await Promise.all([
         supabase.from("invoices").select("total").gte("issue_date", startStr),

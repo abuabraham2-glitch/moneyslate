@@ -9,7 +9,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { LineItemEditor, type LineItem } from "@/components/line-item-editor";
 import { EntityCombobox } from "@/components/entity-combobox";
-import { formatCurrency } from "@/lib/format";
+import { formatCurrency, todayPacific } from "@/lib/format";
 import { logActivity } from "@/lib/activity";
 import { normalizeLineItemsForEditor, sanitizeLineItemsForSave } from "@/lib/line-items";
 import { shouldAllowDialogClose } from "@/lib/dialog";
@@ -36,7 +36,7 @@ export function BillDialog({
   onSaved?: (info: { id: string; bill_number: string }) => void;
 }) {
   const qc = useQueryClient();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayPacific();
 
   const [form, setForm] = useState<BillForm>({ vendor_id: null, bill_date: today });
   const [lines, setLines] = useState<LineItem[]>([]);

@@ -22,7 +22,7 @@ import { toast } from "sonner";
 
 export const Route = createFileRoute("/_app/invoices")({ component: InvoicesPage });
 
-type SortKey = "name" | "due_date" | "total" | "status";
+type SortKey = "name" | "issue_date" | "due_date" | "total" | "status";
 
 function InvoicesPage() {
   const qc = useQueryClient();
@@ -30,8 +30,8 @@ function InvoicesPage() {
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [payingId, setPayingId] = useState<string | null>(null);
-  const [sortKey, setSortKey] = useState<SortKey>("due_date");
-  const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
+  const [sortKey, setSortKey] = useState<SortKey>("issue_date");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
 
   const toggleSort = (k: SortKey) => {
     if (sortKey === k) setSortDir((d) => (d === "asc" ? "desc" : "asc"));
@@ -56,6 +56,7 @@ function InvoicesPage() {
     const get = (r: any) => {
       switch (sortKey) {
         case "name": return (r.client?.company_name || "").toLowerCase();
+        case "issue_date": return r.issue_date || "";
         case "due_date": return r.due_date || "";
         case "total": return Number(r.total || 0);
         case "status": return r.status || "";
@@ -163,7 +164,7 @@ function InvoicesPage() {
               <tr>
                 <SortTh label="Name" k="name" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} />
                 <Th>Memo</Th>
-                <Th>Issued</Th>
+                <SortTh label="Issued" k="issue_date" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} />
                 <SortTh label="Due Date" k="due_date" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} />
                 <SortTh label="Amount" k="total" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} className="text-right" />
                 <SortTh label="Status" k="status" sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} />

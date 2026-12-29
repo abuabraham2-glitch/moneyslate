@@ -10,7 +10,7 @@ import { Plus, Search, MoreHorizontal, ArrowUp, ArrowDown, ArrowUpDown } from "l
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
-import { formatCurrency, formatDate, todayPacific } from "@/lib/format";
+import { addDaysFromTerms, formatCurrency, formatDate, todayPacific } from "@/lib/format";
 import { StatusBadge } from "@/components/status-badge";
 import { InvoiceDialog } from "@/components/invoice-dialog";
 import { MemoCell } from "@/components/memo-cell";
@@ -119,7 +119,7 @@ function InvoicesPage() {
     const { data: copy, error } = await supabase.from("invoices").insert({
       invoice_number: numRow as unknown as string,
       client_id: inv.client_id, client_po_number: inv.client_po_number, payment_terms: inv.payment_terms,
-      issue_date: today, due_date: inv.due_date, subtotal: inv.subtotal, tax_amount: inv.tax_amount, total: inv.total,
+      issue_date: today, due_date: addDaysFromTerms(today, inv.payment_terms || "Due Upon Receipt"), subtotal: inv.subtotal, tax_amount: inv.tax_amount, total: inv.total,
       notes: inv.notes, status: "draft",
     }).select().single();
     if (error) { toast.error(error.message); return; }

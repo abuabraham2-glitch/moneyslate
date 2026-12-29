@@ -125,7 +125,7 @@ function InvoicesPage() {
     if (error) { toast.error(error.message); return; }
     if (lines && lines.length) {
       await supabase.from("invoice_line_items").insert(lines.map((l: any) => ({
-        invoice_id: copy.id, description: l.description, quantity: l.quantity, unit_price: l.unit_price, line_total: l.line_total, sort_order: l.sort_order,
+        invoice_id: copy.id, product_service_id: l.product_service_id, description: l.description, quantity: l.quantity, unit_price: l.unit_price, line_total: l.line_total, sort_order: l.sort_order,
       })));
     }
     qc.invalidateQueries({ queryKey: ["invoices"] });

@@ -10,7 +10,7 @@ import { Plus, Search, MoreHorizontal, ArrowUp, ArrowDown, ArrowUpDown, Papercli
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
-import { formatCurrency, formatDate } from "@/lib/format";
+import { formatCurrency, formatDate, todayPacific } from "@/lib/format";
 import { ExpenseDialog } from "@/components/expense-dialog";
 import { toast } from "sonner";
 import { cleanupMatchesForRecord } from "@/lib/reconciliation-cleanup";
@@ -24,6 +24,7 @@ function ExpensesPage() {
   const [search, setSearch] = useState("");
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [copyFrom, setCopyFrom] = useState<any>(null);
   const [sortKey, setSortKey] = useState<SortKey>("expense_date");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
 
@@ -76,14 +77,15 @@ function ExpensesPage() {
     window.open(data.signedUrl, "_blank");
   };
 
-  const edit = (id: string) => { setEditingId(id); setOpen(true); };
+  const edit = (id: string) => { setCopyFrom(null); setEditingId(id); setOpen(true); };
+  const duplicate = (r: any) => { setEditingId(null); setCopyFrom(r); setOpen(true); };
 
   return (
     <PageContainer>
       <PageHeader
         title="Expenses"
         description="Track business expenses for tax reporting"
-        action={<Button onClick={() => { setEditingId(null); setOpen(true); }} style={{ background: "#997839", color: "white" }}><Plus className="h-4 w-4 mr-2" /> New Expense</Button>}
+        action={<Button onClick={() => { setCopyFrom(null); setEditingId(null); setOpen(true); }} style={{ background: "#997839", color: "white" }}><Plus className="h-4 w-4 mr-2" /> New Expense</Button>}
       />
       <div className="flex items-center gap-3 mb-4">
         <div className="relative flex-1 max-w-sm">
@@ -123,6 +125,7 @@ function ExpensesPage() {
                       <DropdownMenuTrigger asChild><Button variant="ghost" size="icon"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem onClick={() => edit(r.id)}>Edit</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => duplicate(r)}>Duplicate</DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem className="text-destructive" onClick={() => remove(r.id)}>Delete</DropdownMenuItem>
                       </DropdownMenuContent>
@@ -135,7 +138,19 @@ function ExpensesPage() {
         </div>
       </Card>
 
-      <ExpenseDialog key={editingId || "new"} open={open} onOpenChange={(v) => { setOpen(v); if (!v) setEditingId(null); }} expenseId={editingId} />
+      <ExpenseDialog
+        key={editingId || (copyFrom ? `copy-${copyFrom.id}` : "new")}
+        open={open}
+        onOpenChange={(v) => { setOpen(v); if (!v) { setEditingId(null); setCopyFrom(null); } }}
+        expenseId={editingId}
+        prefill={copyFrom ? {
+          expense_date: todayPacific(),
+          vendor_name: copyFrom.vendor_name || "",
+          category_id: copyFrom.category_id || "",
+          amount: Number(copyFrom.amount || 0),
+          payment_method: copyFrom.payment_method || "",
+        } : undefined}
+      />
     </PageContainer>
   );
 }

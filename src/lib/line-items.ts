@@ -57,7 +57,7 @@ export function calculateLineItem(
 export function isMeaningfulLineItem(item: EditableLineItem, priceField: LineItemPriceField) {
   return Boolean(
     item.product_service_id ||
-    item.description.trim() ||
+    (item.description || "").trim() ||
     Number(item[priceField] ?? 0) !== 0 ||
     Number(item.line_total ?? 0) !== 0,
   );

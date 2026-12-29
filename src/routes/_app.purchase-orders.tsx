@@ -10,7 +10,7 @@ import { Plus, Search, MoreHorizontal, ArrowUp, ArrowDown, ArrowUpDown } from "l
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
-import { formatCurrency, formatDate, todayPacific } from "@/lib/format";
+import { addDays, formatCurrency, formatDate, todayPacific } from "@/lib/format";
 import { StatusBadge } from "@/components/status-badge";
 import { POdialog } from "@/components/po-dialog";
 import { MemoCell } from "@/components/memo-cell";
@@ -123,15 +123,15 @@ function POPage() {
     const today = todayPacific();
     const { data: copy, error } = await supabase.from("purchase_orders").insert({
       po_number: numRow as unknown as string,
-      vendor_id: po.vendor_id, internal_po_number: po.internal_po_number,
-      issue_date: today, expected_delivery_date: po.expected_delivery_date,
+      vendor_id: po.vendor_id, internal_po_number: String(numRow).match(/(\d+)$/)?.[1] || String(numRow),
+      issue_date: today, expected_delivery_date: addDays(today, 21),
       ship_to_name: po.ship_to_name, ship_to_street: po.ship_to_street, ship_to_city: po.ship_to_city, ship_to_state: po.ship_to_state, ship_to_zip: po.ship_to_zip,
       subtotal: po.subtotal, total: po.total, notes: po.notes, status: "draft",
     }).select().single();
     if (error) { toast.error(error.message); return; }
     if (lines && lines.length) {
       await supabase.from("po_line_items").insert(lines.map((l: any) => ({
-        po_id: copy.id, description: l.description, quantity: l.quantity, unit_cost: l.unit_cost, line_total: l.line_total, sort_order: l.sort_order,
+        po_id: copy.id, product_service_id: l.product_service_id, description: l.description, quantity: l.quantity, unit_cost: l.unit_cost, line_total: l.line_total, sort_order: l.sort_order,
       })));
     }
     qc.invalidateQueries({ queryKey: ["purchase_orders"] });

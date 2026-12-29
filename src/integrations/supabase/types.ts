@@ -23,6 +23,7 @@ export type Database = {
           entity_type: string | null
           id: string
         }
+        ComputedFields: never
         Insert: {
           action: string
           created_at?: string
@@ -57,6 +58,7 @@ export type Database = {
           txn_type: Database["public"]["Enums"]["bank_txn_type"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           account_name?: string | null
           amount: number
@@ -100,6 +102,7 @@ export type Database = {
           sort_order: number
           unit_cost: number
         }
+        ComputedFields: never
         Insert: {
           bill_id: string
           description?: string | null
@@ -148,6 +151,7 @@ export type Database = {
           updated_at: string
           vendor_id: string | null
         }
+        ComputedFields: never
         Insert: {
           bill_date?: string
           bill_number: string
@@ -224,6 +228,7 @@ export type Database = {
           shipping_zip: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           ap_contact_email?: string | null
           ap_contact_name?: string | null
@@ -278,19 +283,20 @@ export type Database = {
         Row: {
           created_at: string
           id: string
-          mapping: Json
+          mapping: NonNullable<Json>
           name: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
-          mapping: Json
+          mapping: NonNullable<Json>
           name: string
         }
         Update: {
           created_at?: string
           id?: string
-          mapping?: Json
+          mapping?: NonNullable<Json>
           name?: string
         }
         Relationships: []
@@ -301,6 +307,7 @@ export type Database = {
           name: string
           sort_order: number | null
         }
+        ComputedFields: never
         Insert: {
           id?: string
           name: string
@@ -327,6 +334,7 @@ export type Database = {
           updated_at: string
           vendor_name: string | null
         }
+        ComputedFields: never
         Insert: {
           amount?: number
           category_id: string
@@ -374,6 +382,7 @@ export type Database = {
           sort_order: number
           unit_price: number
         }
+        ComputedFields: never
         Insert: {
           description?: string | null
           id?: string
@@ -427,6 +436,7 @@ export type Database = {
           total: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           client_id?: string | null
           client_po_number?: string | null
@@ -492,6 +502,7 @@ export type Database = {
           sort_order: number
           unit_cost: number
         }
+        ComputedFields: never
         Insert: {
           description?: string | null
           id?: string
@@ -535,6 +546,7 @@ export type Database = {
           type: Database["public"]["Enums"]["product_service_type"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           created_at?: string
@@ -583,6 +595,7 @@ export type Database = {
           updated_at: string
           vendor_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           date_sent?: string | null
@@ -644,6 +657,7 @@ export type Database = {
           record_id: string
           record_type: string
         }
+        ComputedFields: never
         Insert: {
           bank_reference?: string | null
           bank_txn_id: string
@@ -689,6 +703,7 @@ export type Database = {
           theme: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           command_center_api_key?: string | null
           company_address?: string | null
@@ -744,6 +759,7 @@ export type Database = {
           updated_at: string
           zip: string | null
         }
+        ComputedFields: never
         Insert: {
           city?: string | null
           company_name: string
@@ -783,9 +799,15 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      get_next_internal_po_number: { Args: never; Returns: string }
-      get_next_invoice_number: { Args: never; Returns: string }
-      get_next_po_number: { Args: never; Returns: string }
+      get_next_internal_po_number: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      get_next_invoice_number: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      get_next_po_number: { Args: Record<PropertyKey, never>; Returns: string }
     }
     Enums: {
       bank_match_status: "unmatched" | "matched" | "ignored"

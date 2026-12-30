@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -8,6 +8,11 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { formatCurrency, formatDate, todayPacific } from "@/lib/format";
 import {
+  AGING_BUCKETS,
+  getAging,
+  getBreakdowns,
+  type Aging,
+  type Breakdown,
   getCategoryRows,
   getLastYearRange,
   getOpenTotals,
@@ -28,7 +33,17 @@ import {
 } from "@/lib/reports";
 import { cn } from "@/lib/utils";
 
-export const Route = createFileRoute("/_app/reports")({ component: ReportsPage });
+export const Route = createFileRoute("/_app/reports")({
+  component: ReportsPage,
+  head: () => ({ meta: [
+    { title: "Reports | Money Slate" },
+    { name: "description", content: "Sales, costs, profit and all open balances in Money Slate." },
+    { property: "og:title", content: "Reports | Money Slate" },
+    { property: "og:description", content: "Sales, costs, profit and all open balances in Money Slate." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
+});
 
 const THIS_PERIOD_COLOR = "#D8E5D2";
 const LAST_YEAR_COLOR = "#997839";
@@ -258,6 +273,7 @@ function ReportResults({
   const open = useMemo(() => getOpenTotals(data), [data]);
   const current = range && getProfitAndLoss(data, range, countBy);
   const previous = lastYearRange && getProfitAndLoss(data, lastYearRange, countBy);
+  const breakdowns = range && getBreakdowns(data, range, lastYearRange, countBy);
 
   return (
     <div className="space-y-6">
@@ -279,8 +295,18 @@ function ReportResults({
             lastYearTotal={previous && previous.sales}
           />
           <ProfitAndLossTable current={current} previous={previous} />
+          {breakdowns && <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+            <BreakdownCard title="Sales by client" breakdown={breakdowns.clients} />
+            <BreakdownCard title="Sales by item" breakdown={breakdowns.items} />
+            <BreakdownCard title="Expenses by category" breakdown={breakdowns.categories} />
+            <BreakdownCard title="Vendor costs" breakdown={breakdowns.vendors} />
+          </div>}
         </>
       )}
+      <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+        <AgingCard kind="invoices" aging={getAging(data, "invoices", todayPacific())} />
+        <AgingCard kind="bills" aging={getAging(data, "bills", todayPacific())} />
+      </div>
     </div>
   );
 }
@@ -487,4 +513,74 @@ function AmountCells({ now, before }: { now: number; before: number | null }) {
       <td className={cell}>{percent === null ? "—" : `${(Math.round(percent * 10) / 10 || 0).toFixed(1)}%`}</td>
     </>
   );
+}
+
+const percentText = (value: number | null) => value === null ? "—" : `${(Math.round(value * 10) / 10 || 0).toFixed(1)}%`;
+const NUMBER_CELL = "whitespace-nowrap py-3 pl-4 text-right tabular-nums";
+
+function BreakdownCard({ title, breakdown }: { title: string; breakdown: Breakdown }) {
+  const [showAll, setShowAll] = useState(false);
+  const comparing = breakdown.previousTotal !== null;
+  const cells = (amount: number, previous: number) => <>
+    <td className={NUMBER_CELL}>{formatCurrency(amount)}</td>
+    <td className={NUMBER_CELL}>{percentText(breakdown.total === 0 ? null : amount / breakdown.total * 100)}</td>
+    {comparing && <>
+      <td className={NUMBER_CELL}>{formatCurrency(previous)}</td>
+      <td className={NUMBER_CELL}>{percentText(getPercentChange(amount, previous))}</td>
+    </>}
+  </>;
+  return <section aria-label={title} className={cn(CARD, "min-w-0")}>
+    <h2 className="mb-3 text-lg font-semibold">{title}</h2>
+    {breakdown.rows.every((row) => row.current === 0) && <p className="mb-3 text-sm text-[#A39E96]">Nothing in these dates.</p>}
+    <div className="overflow-x-auto">
+      <table className={cn("w-full text-sm", comparing ? "min-w-[600px]" : "min-w-[360px]")}>
+        <thead><tr className="text-[#A39E96]">
+          {["Name", "This period", "% of total", ...(comparing ? ["Last year", "% change"] : [])].map((name, i) => <th key={name} scope="col" className={cn("py-2 font-medium", i === 0 ? "pr-4 text-left" : "pl-4 text-right")}>{name}</th>)}
+        </tr></thead>
+        <tbody>
+          {(showAll ? breakdown.rows : breakdown.rows.slice(0, 10)).map((row) => <tr key={row.name} className="border-t border-[#3a4646]">
+            <th scope="row" className="py-3 pr-4 text-left font-normal">{row.name}</th>
+            {cells(row.current, row.previous)}
+          </tr>)}
+          <tr className="border-t border-[#3a4646] font-bold"><th scope="row" className="py-3 pr-4 text-left">Total</th>{cells(breakdown.total, breakdown.previousTotal ?? 0)}</tr>
+        </tbody>
+      </table>
+    </div>
+    {breakdown.rows.length > 10 && <button type="button" aria-expanded={showAll} onClick={() => setShowAll((v) => !v)} className={cn(PILL, UNSELECTED, "mt-3")}>{showAll ? "Show top 10" : "Show all"}</button>}
+  </section>;
+}
+
+function AgingCard({ kind, aging }: { kind: "invoices" | "bills"; aging: Aging }) {
+  const invoices = kind === "invoices";
+  const title = invoices ? "Who owes me" : "What I owe";
+  return <section aria-label={title} className={cn(CARD, "min-w-0")}>
+    <h2 className="text-lg font-semibold">{title}</h2>
+    <p className="mb-4 text-xs text-[#A39E96]">All open</p>
+    <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+      {AGING_BUCKETS.map((bucket) => <div key={bucket}>
+        <p className="text-xs text-[#A39E96]">{bucket}</p>
+        <p className="mt-1 font-semibold tabular-nums">{formatCurrency(aging.buckets[bucket])}</p>
+      </div>)}
+    </div>
+    {!aging.rows.length && <p className="mb-3 text-sm text-[#A39E96]">{invoices ? "Nothing is owed to you right now." : "You don't owe anything right now."}</p>}
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[600px] text-sm">
+        <thead><tr className="text-[#A39E96]">
+          {["Number", invoices ? "Client" : "Vendor", "Due date", "Days overdue", "Amount"].map((name, i) => <th scope="col" key={name} className={cn("py-2 font-medium", i < 3 ? "pr-4 text-left" : "pl-4 text-right")}>{name}</th>)}
+        </tr></thead>
+        <tbody>
+          {aging.rows.map((row) => <tr key={row.id} className="border-t border-[#3a4646]">
+            <th scope="row" className="py-3 pr-4 text-left font-normal">
+              {invoices ? <Link to="/invoices/$id" params={{ id: row.id }} className="underline underline-offset-4">{row.number}</Link> : <Link to="/bills/$id" params={{ id: row.id }} className="underline underline-offset-4">{row.number}</Link>}
+            </th>
+            <td className="py-3 pr-4">{row.name}</td>
+            <td className="whitespace-nowrap py-3 pr-4">{formatDate(row.dueDate)}</td>
+            <td className={NUMBER_CELL}>{row.dueDate ? row.daysOverdue : "—"}</td>
+            <td className={cn(NUMBER_CELL, row.daysOverdue > 0 && "text-[#E24B4A]")}>{formatCurrency(row.amount)}</td>
+          </tr>)}
+          <tr className="border-t border-[#3a4646] font-bold"><th scope="row" colSpan={4} className="py-3 text-left">Total</th><td className={NUMBER_CELL}>{formatCurrency(aging.total)}</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>;
 }

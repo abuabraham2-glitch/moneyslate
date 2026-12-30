@@ -17,6 +17,9 @@ export type ReportInvoice = {
   id: string;
   total: number;
   status: "draft" | "sent" | "paid";
+  invoice_number: string;
+  due_date: string | null;
+  client: string;
   issue_date: string;
   date_paid: string | null;
 };
@@ -24,11 +27,16 @@ export type ReportBill = {
   id: string;
   total: number;
   status: "unpaid" | "paid";
+  bill_number: string;
+  due_date: string | null;
+  vendor: string;
   bill_date: string;
   date_paid: string | null;
 };
 export type ReportExpense = { id: string; amount: number; expense_date: string; category: string };
-export type ReportData = { invoices: ReportInvoice[]; bills: ReportBill[]; expenses: ReportExpense[] };
+export type ReportLine = { id: string; invoice_id: string; product_service_id: string | null; description: string | null; line_total: number };
+export type ReportProduct = { id: string; name: string };
+export type ReportData = { invoices: ReportInvoice[]; bills: ReportBill[]; expenses: ReportExpense[]; lines: ReportLine[]; products: ReportProduct[] };
 
 export type ProfitAndLoss = {
   sales: number;
@@ -62,12 +70,12 @@ async function loadAllPages<T>(
 }
 
 export async function loadReportData(): Promise<ReportData> {
-  const [invoices, bills, expenses] = await Promise.all([
+  const [invoices, bills, expenses, lines, products] = await Promise.all([
     loadAllPages((from, to) =>
-      supabase.from("invoices").select("id, total, status, issue_date, date_paid").order("id").range(from, to),
+      supabase.from("invoices").select("id, invoice_number, total, status, issue_date, date_paid, due_date, client:clients(company_name)").order("id").range(from, to),
     ),
     loadAllPages((from, to) =>
-      supabase.from("bills").select("id, total, status, bill_date, date_paid").order("id").range(from, to),
+      supabase.from("bills").select("id, bill_number, total, status, bill_date, date_paid, due_date, vendor:vendors(company_name)").order("id").range(from, to),
     ),
     loadAllPages((from, to) =>
       supabase
@@ -76,11 +84,19 @@ export async function loadReportData(): Promise<ReportData> {
         .order("id")
         .range(from, to),
     ),
+    loadAllPages((from, to) =>
+      supabase.from("invoice_line_items").select("id, invoice_id, product_service_id, description, line_total").order("id").range(from, to),
+    ),
+    loadAllPages((from, to) =>
+      supabase.from("products_services").select("id, name").order("id").range(from, to),
+    ),
   ]);
 
   return {
-    invoices: invoices.map((r) => ({ ...r, total: Number(r.total) })),
-    bills: bills.map((r) => ({ ...r, total: Number(r.total) })),
+    invoices: invoices.map((r) => ({ ...r, total: Number(r.total), client: r.client?.company_name || "No client" })),
+    bills: bills.map((r) => ({ ...r, total: Number(r.total), vendor: r.vendor?.company_name || "No vendor" })),
+    lines: lines.map((r) => ({ ...r, line_total: Number(r.line_total) })),
+    products,
     expenses: expenses.map((r) => ({
       id: r.id,
       amount: Number(r.amount),
@@ -273,4 +289,88 @@ export function getOpenTotals(data: ReportData): { owedToMe: number; iOwe: numbe
 /** Percent change against last year, or null when last year is 0. */
 export function getPercentChange(current: number, previous: number): number | null {
   return previous === 0 ? null : ((current - previous) / Math.abs(previous)) * 100;
+}
+
+/* ---------- Breakdowns ---------- */
+export type Breakdown = { rows: CategoryRow[]; total: number; previousTotal: number | null };
+export type Breakdowns = { clients: Breakdown; items: Breakdown; categories: Breakdown; vendors: Breakdown };
+
+export function itemName(line: ReportLine, products: Map<string, string>): string {
+  if (line.product_service_id) return products.get(line.product_service_id) || "Other";
+  if (line.line_total < 0) return "Credits & discounts";
+  const description = (line.description || "").trimStart().toLowerCase();
+  if (/^(bottles:|caps:)/.test(description)) return "Bottles & caps";
+  if (description.startsWith("labor:")) return "Labor";
+  if (description.startsWith("frames:")) return "Frames";
+  if (description.startsWith("screens:")) return [...products.values()].find((name) => name.toLowerCase() === "screen") || "Screen";
+  if (description.startsWith("sample")) return "Samples";
+  if (description.startsWith("storage:")) return "Storage";
+  return "Other";
+}
+
+function makeBreakdown(current: Map<string, number>, previous: Map<string, number> | null): Breakdown {
+  const rows = [...new Set([...current.keys(), ...(previous?.keys() ?? [])])]
+    .map((name) => ({ name, current: roundCents(current.get(name) ?? 0), previous: roundCents(previous?.get(name) ?? 0) }))
+    .filter((row) => row.current !== 0 || row.previous !== 0)
+    .sort((a, b) => Number(a.current < 0 || (a.current === 0 && a.previous < 0)) - Number(b.current < 0 || (b.current === 0 && b.previous < 0)) || b.current - a.current || b.previous - a.previous || a.name.localeCompare(b.name));
+  return { rows, total: sum(rows.map((r) => r.current)), previousTotal: previous ? sum(rows.map((r) => r.previous)) : null };
+}
+
+export function getBreakdowns(data: ReportData, range: ReportRange, previousRange: ReportRange | null, countBy: CountBy): Breakdowns {
+  const products = new Map(data.products.map((p) => [p.id, p.name]));
+  const linesByInvoice = new Map<string, ReportLine[]>();
+  for (const line of data.lines) {
+    const lines = linesByInvoice.get(line.invoice_id) ?? [];
+    lines.push(line);
+    linesByInvoice.set(line.invoice_id, lines);
+  }
+  const within = (dates: ReportRange) => {
+    const clients = new Map<string, number>(), items = new Map<string, number>(), vendors = new Map<string, number>();
+    const add = (map: Map<string, number>, name: string, amount: number) => map.set(name, (map.get(name) ?? 0) + amount);
+    for (const invoice of data.invoices) {
+      if (!inRange(saleDate(invoice, countBy), dates)) continue;
+      add(clients, invoice.client || "No client", invoice.total);
+      const lines = linesByInvoice.get(invoice.id) ?? [];
+      for (const line of lines) add(items, itemName(line, products), line.line_total);
+      const difference = roundCents(invoice.total - sum(lines.map((line) => line.line_total)));
+      if (difference !== 0) add(items, "Not itemized", difference);
+    }
+    for (const bill of data.bills) {
+      if (inRange(billDate(bill, countBy), dates)) add(vendors, bill.vendor || "No vendor", bill.total);
+    }
+    const categories = new Map(Object.entries(getProfitAndLoss(data, dates, countBy).expensesByCategory));
+    return { clients, items, categories, vendors };
+  };
+  const current = within(range), previous = previousRange ? within(previousRange) : null;
+  return {
+    clients: makeBreakdown(current.clients, previous?.clients ?? null),
+    items: makeBreakdown(current.items, previous?.items ?? null),
+    categories: makeBreakdown(current.categories, previous?.categories ?? null),
+    vendors: makeBreakdown(current.vendors, previous?.vendors ?? null),
+  };
+}
+
+/* ---------- All open aging ---------- */
+export const AGING_BUCKETS = ["Not due yet", "1-30 days", "31-60 days", "61-90 days", "Over 90 days"] as const;
+export type OpenRow = { id: string; number: string; name: string; dueDate: string | null; daysOverdue: number; amount: number };
+export type Aging = { rows: OpenRow[]; buckets: Record<(typeof AGING_BUCKETS)[number], number>; total: number };
+
+export function daysOverdue(dueDate: string | null, today: string): number {
+  if (!dueDate || dueDate >= today) return 0;
+  return Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${dueDate}T00:00:00Z`)) / 86400000);
+}
+
+export function getAging(data: ReportData, kind: "invoices" | "bills", today: string): Aging {
+  const rows: OpenRow[] = kind === "invoices"
+    ? data.invoices.filter((r) => r.status === "sent").map((r) => ({ id: r.id, number: r.invoice_number, name: r.client || "No client", dueDate: r.due_date, daysOverdue: daysOverdue(r.due_date, today), amount: r.total }))
+    : data.bills.filter((r) => r.status === "unpaid").map((r) => ({ id: r.id, number: r.bill_number, name: r.vendor || "No vendor", dueDate: r.due_date, daysOverdue: daysOverdue(r.due_date, today), amount: r.total }));
+  rows.sort((a, b) => b.daysOverdue - a.daysOverdue || (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999") || a.number.localeCompare(b.number));
+  const buckets = Object.fromEntries(AGING_BUCKETS.map((b) => [b, 0])) as Aging["buckets"];
+  for (const row of rows) {
+    const days = row.daysOverdue;
+    const bucket = days === 0 ? "Not due yet" : days <= 30 ? "1-30 days" : days <= 60 ? "31-60 days" : days <= 90 ? "61-90 days" : "Over 90 days";
+    buckets[bucket] += row.amount;
+  }
+  for (const bucket of AGING_BUCKETS) buckets[bucket] = roundCents(buckets[bucket]);
+  return { rows, buckets, total: sum(rows.map((r) => r.amount)) };
 }

@@ -1,5 +1,5 @@
 # Current tasks
 
-- [x] Extend Reports data and add four matching breakdowns.
-- [x] Add two all-open aging lists without changing stored records.
-- [x] Test requested periods, item rows, simulated aging, mobile and Retry; provide final code.
+- [x] Add sorting to Reports tables and keep choices across report controls.
+- [x] Add the three Reports downloads using the existing calculations.
+- [x] Verify all 2022 downloads, sortable headings, simulated open lists, and PDF layout.

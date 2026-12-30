@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight } from "lucide-react";
@@ -32,6 +32,9 @@ import {
   type ReportRange,
 } from "@/lib/reports";
 import { cn } from "@/lib/utils";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { supabase } from "@/integrations/supabase/client";
+import { agingSortValue, breakdownSortValue, nextReportSort, sortReportRows, type ReportSort } from "@/lib/report-export";
 
 export const Route = createFileRoute("/_app/reports")({
   component: ReportsPage,
@@ -83,6 +86,20 @@ function ReportsPage() {
   const [year, setYear] = useState(() => Number(today.slice(0, 4)) - 1);
   const [custom, setCustom] = useState<ReportRange | null>(null);
   const [countBy, setCountBy] = useState<CountBy>("invoiced");
+  const [sorts, setSorts] = useState<Record<string, ReportSort>>({});
+  const setSort = (title: string, sort: ReportSort) => setSorts((values) => ({ ...values, [title]: sort }));
+  const [exporting, setExporting] = useState(false);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
+  const { data: companyName, isFetching: companyLoading, isError: companyError } = useQuery({
+    queryKey: ["report-company"],
+    queryFn: async () => {
+      const { data: settings, error } = await supabase.from("settings").select("company_name").limit(1).single();
+      if (error) throw error;
+      return settings.company_name || "";
+    },
+    staleTime: 0,
+    retry: 1,
+  });
   const [compareTo, setCompareTo] = useState<"last_year" | "none">("last_year");
 
   const { data, isError, isFetching, refetch } = useQuery({
@@ -106,6 +123,28 @@ function ReportsPage() {
   const comparing = compareTo === "last_year";
   const lastYearRange = comparing && !problem ? getLastYearRange(range, today) : null;
 
+  const hasComparison = lastYearRange !== null;
+  useEffect(() => {
+    if (!hasComparison) setSorts((values) => Object.fromEntries(Object.entries(values).map(([title, sort]) =>
+      [title, sort?.key === "previous" || sort?.key === "change" ? null : sort],
+    )));
+  }, [hasComparison]);
+
+  const downloadsDisabled = isFetching || isError || !data || !!problem || companyLoading || companyError || exporting;
+  const download = async (kind: "profit-loss" | "full-report", format: "pdf" | "csv") => {
+    if (downloadsDisabled || companyName === undefined) return;
+    setDownloadError(null); setExporting(true);
+    try {
+      const { buildExportReport, makeReportPdf, makeReportCsv, exportFilename, deliverReport } = await import("@/lib/report-export");
+      const options = { data, range, countBy, lastYearRange, companyName, today, createdAt: new Date() };
+      const report = buildExportReport(options, kind);
+      const blob = format === "pdf" ? await makeReportPdf(report) : await makeReportCsv(report);
+      await deliverReport(blob, exportFilename(options, kind, format));
+    } catch {
+      setDownloadError("Your report could not be downloaded. Please try again.");
+    } finally { setExporting(false); }
+  };
+
   const openCustom = () => {
     if (!custom) setCustom(range);
     setPreset("custom");
@@ -125,7 +164,21 @@ function ReportsPage() {
 
   return (
     <PageContainer className="text-[#D8E5D2]">
-      <PageHeader title="Reports" description="Sales, costs and profit" />
+      <PageHeader title="Reports" description="Sales, costs and profit" action={
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button type="button" disabled={downloadsDisabled} className="rounded-lg bg-[#997839] px-4 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-50">
+              Download
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={() => void download("profit-loss", "pdf")}>Profit &amp; Loss (PDF)</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => void download("full-report", "pdf")}>Full report (PDF)</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => void download("full-report", "csv")}>Full report (CSV for Excel)</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      } />
+      {(downloadError || companyError) && <p role="alert" className="mb-4 text-sm text-[#E24B4A]">{downloadError || "Your company details could not be loaded for downloads. Reload the page to try again."}</p>}
 
       <div className="mb-6 space-y-4">
         <div role="group" aria-label="Date range" className="flex flex-wrap items-center gap-2">
@@ -267,6 +320,8 @@ function ReportsPage() {
           countBy={countBy}
           expanded={expanded}
           toggleCard={toggleCard}
+          sorts={sorts}
+          setSort={setSort}
         />
       )}
     </PageContainer>
@@ -280,6 +335,8 @@ function ReportResults({
   countBy,
   expanded,
   toggleCard,
+  sorts,
+  setSort,
 }: {
   data: Awaited<ReturnType<typeof loadReportData>>;
   range: ReportRange | null;
@@ -287,6 +344,8 @@ function ReportResults({
   countBy: CountBy;
   expanded: CardExpansion;
   toggleCard: (title: CardTitle) => void;
+  sorts: Record<string, ReportSort>;
+  setSort: (title: string, sort: ReportSort) => void;
 }) {
   const open = useMemo(() => getOpenTotals(data), [data]);
   const current = range && getProfitAndLoss(data, range, countBy);
@@ -319,23 +378,23 @@ function ReportResults({
           </ReportCard>
           {breakdowns && <div className="min-w-0 space-y-6">
             <ReportCard title="Sales by client" total={breakdowns.clients.total} expanded={expanded["Sales by client"]} onToggle={() => toggleCard("Sales by client")}>
-              <BreakdownCard breakdown={breakdowns.clients} />
+              <BreakdownCard breakdown={breakdowns.clients} sort={sorts["Sales by client"] ?? null} onSort={(sort) => setSort("Sales by client", sort)} />
             </ReportCard>
             <ReportCard title="Sales by item" total={breakdowns.items.total} expanded={expanded["Sales by item"]} onToggle={() => toggleCard("Sales by item")}>
-              <BreakdownCard breakdown={breakdowns.items} />
+              <BreakdownCard breakdown={breakdowns.items} sort={sorts["Sales by item"] ?? null} onSort={(sort) => setSort("Sales by item", sort)} />
             </ReportCard>
             <ReportCard title="Expenses by category" total={breakdowns.categories.total} expanded={expanded["Expenses by category"]} onToggle={() => toggleCard("Expenses by category")}>
-              <BreakdownCard breakdown={breakdowns.categories} />
+              <BreakdownCard breakdown={breakdowns.categories} sort={sorts["Expenses by category"] ?? null} onSort={(sort) => setSort("Expenses by category", sort)} />
             </ReportCard>
             <ReportCard title="Vendor costs" total={breakdowns.vendors.total} expanded={expanded["Vendor costs"]} onToggle={() => toggleCard("Vendor costs")}>
-              <BreakdownCard breakdown={breakdowns.vendors} />
+              <BreakdownCard breakdown={breakdowns.vendors} sort={sorts["Vendor costs"] ?? null} onSort={(sort) => setSort("Vendor costs", sort)} />
             </ReportCard>
           </div>}
         </>
       )}
       <div className="grid min-w-0 gap-4 xl:grid-cols-2">
-        <AgingCard kind="invoices" aging={getAging(data, "invoices", todayPacific())} />
-        <AgingCard kind="bills" aging={getAging(data, "bills", todayPacific())} />
+        <AgingCard kind="invoices" aging={getAging(data, "invoices", todayPacific())} sort={sorts["Who owes me"] ?? null} onSort={(sort) => setSort("Who owes me", sort)} />
+        <AgingCard kind="bills" aging={getAging(data, "bills", todayPacific())} sort={sorts["What I owe"] ?? null} onSort={(sort) => setSort("What I owe", sort)} />
       </div>
     </div>
   );
@@ -574,9 +633,25 @@ function AmountCells({ now, before }: { now: number; before: number | null }) {
 const percentText = (value: number | null) => value === null ? "—" : `${(Math.round(value * 10) / 10 || 0).toFixed(1)}%`;
 const NUMBER_CELL = "whitespace-nowrap py-3 pl-4 text-right tabular-nums";
 
-function BreakdownCard({ breakdown }: { breakdown: Breakdown }) {
+function SortHeading({ label, column, sort, onSort, first, alignRight = false, compact = false }: {
+  label: string; column: string; sort: ReportSort; onSort: (sort: ReportSort) => void;
+  first: "asc" | "desc"; alignRight?: boolean; compact?: boolean;
+}) {
+  const active = sort?.key === column;
+  return <th scope="col" aria-sort={active ? (sort.direction === "asc" ? "ascending" : "descending") : "none"}
+    className={cn("py-2 font-medium", alignRight ? (compact ? "pl-2 text-right" : "pl-4 text-right") : (compact ? "pr-2 text-left" : "pr-4 text-left"))}>
+    <button type="button" onClick={() => onSort(nextReportSort(sort, column, first))}
+      className={cn("flex w-full items-center gap-1 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D8E5D2]", alignRight && "justify-end")}>
+      {label}{active && <span aria-hidden className="shrink-0">{sort.direction === "asc" ? "↑" : "↓"}</span>}
+    </button>
+  </th>;
+}
+
+function BreakdownCard({ breakdown, sort, onSort }: { breakdown: Breakdown; sort: ReportSort; onSort: (sort: ReportSort) => void }) {
   const [showAll, setShowAll] = useState(false);
   const comparing = breakdown.previousTotal !== null;
+  const activeSort = !comparing && (sort?.key === "previous" || sort?.key === "change") ? null : sort;
+  const rows = sortReportRows(breakdown.rows, activeSort, breakdownSortValue);
   const cells = (amount: number, previous: number) => <>
     <td className={NUMBER_CELL}>{formatCurrency(amount)}</td>
     <td className={NUMBER_CELL}>{percentText(breakdown.total === 0 ? null : amount / breakdown.total * 100)}</td>
@@ -590,10 +665,16 @@ function BreakdownCard({ breakdown }: { breakdown: Breakdown }) {
     <div className="overflow-x-auto">
       <table className={cn("w-full text-sm", comparing ? "min-w-[600px] sm:min-w-0" : "min-w-[360px] sm:min-w-0")}>
         <thead><tr className="text-[#A39E96]">
-          {["Name", "This period", "% of total", ...(comparing ? ["Last year", "% change"] : [])].map((name, i) => <th key={name} scope="col" className={cn("py-2 font-medium", i === 0 ? "pr-4 text-left" : "pl-4 text-right")}>{name}</th>)}
+          <SortHeading label="Name" column="name" sort={activeSort} onSort={onSort} first="asc" />
+          <SortHeading label="This period" column="current" sort={activeSort} onSort={onSort} first="desc" alignRight />
+          <th scope="col" className="py-2 pl-4 text-right font-medium">% of total</th>
+          {comparing && <>
+            <SortHeading label="Last year" column="previous" sort={activeSort} onSort={onSort} first="desc" alignRight />
+            <SortHeading label="% change" column="change" sort={activeSort} onSort={onSort} first="desc" alignRight />
+          </>}
         </tr></thead>
         <tbody>
-          {(showAll ? breakdown.rows : breakdown.rows.slice(0, 10)).map((row) => <tr key={row.name} className="border-t border-[#3a4646]">
+          {(showAll ? rows : rows.slice(0, 10)).map((row) => <tr key={row.name} className="border-t border-[#3a4646]">
             <th scope="row" className="py-3 pr-4 text-left font-normal [overflow-wrap:anywhere]">{row.name}</th>
             {cells(row.current, row.previous)}
           </tr>)}
@@ -612,7 +693,8 @@ function BreakdownCard({ breakdown }: { breakdown: Breakdown }) {
   </div>;
 }
 
-function AgingCard({ kind, aging }: { kind: "invoices" | "bills"; aging: Aging }) {
+function AgingCard({ kind, aging, sort, onSort }: { kind: "invoices" | "bills"; aging: Aging; sort: ReportSort; onSort: (sort: ReportSort) => void }) {
+  const rows = sortReportRows(aging.rows, sort, agingSortValue);
   const invoices = kind === "invoices";
   const title = invoices ? "Who owes me" : "What I owe";
   return <section aria-label={title} className={cn(CARD, "min-w-0")}>
@@ -628,10 +710,14 @@ function AgingCard({ kind, aging }: { kind: "invoices" | "bills"; aging: Aging }
     {aging.rows.length > 0 && <div className="overflow-x-auto">
       <table className="w-full min-w-[420px] text-xs sm:min-w-0">
         <thead><tr className="text-[#A39E96]">
-          {["Number", invoices ? "Client" : "Vendor", "Due date", "Days overdue", "Amount"].map((name, i) => <th scope="col" key={name} className={cn("py-2 font-medium", i < 3 ? "pr-2 text-left" : "pl-2 text-right")}>{name}</th>)}
+          <SortHeading label="Number" column="number" sort={sort} onSort={onSort} first="desc" compact />
+          <SortHeading label={invoices ? "Client" : "Vendor"} column="name" sort={sort} onSort={onSort} first="asc" compact />
+          <SortHeading label="Due date" column="dueDate" sort={sort} onSort={onSort} first="asc" compact />
+          <SortHeading label="Days overdue" column="daysOverdue" sort={sort} onSort={onSort} first="desc" alignRight compact />
+          <SortHeading label="Amount" column="amount" sort={sort} onSort={onSort} first="desc" alignRight compact />
         </tr></thead>
         <tbody>
-          {aging.rows.map((row) => <tr key={row.id} className="border-t border-[#3a4646]">
+          {rows.map((row) => <tr key={row.id} className="border-t border-[#3a4646]">
             <th scope="row" className="py-2 pr-2 text-left font-normal">
               {invoices ? <Link to="/invoices/$id" params={{ id: row.id }} className="underline underline-offset-4">{row.number}</Link> : <Link to="/bills/$id" params={{ id: row.id }} className="underline underline-offset-4">{row.number}</Link>}
             </th>

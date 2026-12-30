@@ -56,3 +56,14 @@ test('CSV has UTF-8 BOM, formula-safe names, ISO dates and unescaped numeric neg
 test('PDF uses plain minus/dash and supported punctuation', () => {
   assert.equal(plainPdfText('José — “Invoice” −12…'),'José - "Invoice" -12...');
 });
+test('monthly exports are chronological even when a later month has more sales', () => {
+  const report = buildExportReport({...options,data:{...data,invoices:[data.invoices[0]!,{...data.invoices[0]!,id:'later',issue_date:'2022-06-01',total:999}]}},'full-report');
+  assert.deepEqual(report.sections.find(s=>s.title==='Sales by month')?.rows.slice(0,-1).map(r=>r[0]),Array.from({length:12},(_,i)=>`2022-${String(i+1).padStart(2,'0')}`));
+});
+test('CSV leaves missing values blank and removes category indentation', async () => {
+  const report=buildExportReport({...options,data:{...data,expenses:[{id:'e',amount:2,expense_date:'2022-01-01',category:'Office'}]}},'full-report');
+  const rows=Papa.parse<string[]>(await (await makeReportCsv(report)).text()).data;
+  assert.ok(rows.some(r=>r[0]==='Office' && r[1]==='2.00'));
+  assert.ok(rows.some(r=>r[0]==='I' && r[2]==='' && r[3]===''));
+  assert.ok(!rows.some(r=>r.some(c=>c==='-' || c==="'-")));
+});

@@ -42,3 +42,12 @@ test('aging filters status, includes all dates, reconciles buckets and sorts ove
   assert.deepEqual(a.rows.map(r=>r.daysOverdue),[91,61,31,1,0,0]);
   assert.equal(getAging(data,'bills','2025-04-01').buckets['Not due yet'],20);
 });
+test('Home shared totals retain negative net profit and all-open aging across date ranges', () => {
+  const sample={...data,invoices:[{...data.invoices[0]!,total:5}],bills:[{...data.bills[0]!,due_date:'2024-01-01'}]};
+  assert.equal(getProfitAndLoss(sample,range,'invoiced').netProfit,-25);
+  const aging=getAging(sample,'bills','2025-04-01');
+  assert.equal(aging.rows[0]?.daysOverdue,456);
+  assert.equal(aging.buckets['Over 90 days'],20);
+  assert.equal(getProfitAndLoss(sample,{from:'2022-01-01',to:'2022-12-31'},'invoiced').sales,0);
+  assert.equal(aging.total,20);
+});

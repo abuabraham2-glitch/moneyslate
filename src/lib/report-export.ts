@@ -92,7 +92,7 @@ export function buildExportReport(options: ExportOptions, kind: ExportKind): Exp
     ],
   }];
   if (kind === "full-report") {
-    const months = largest(getSalesByMonth(data, range, lastYearRange, countBy), (row) => row.thisPeriod);
+    const months = getSalesByMonth(data, range, lastYearRange, countBy).sort((a, b) => a.month.localeCompare(b.month));
     sections.push({
       title: "Sales by month",
       headings: ["Month", "This period", ...(comparison ? ["Last year"] : [])],
@@ -153,9 +153,16 @@ export function plainPdfText(value: string): string {
 }
 
 const percent = (value: number) => `${(Math.round(value * 10) / 10 || 0).toFixed(1)}%`;
+function pdfDateText(value: string): string {
+  return value.replace(/\b\d{4}-\d{2}(?:-\d{2})?\b/g, (date) =>
+    date.length === 7
+      ? new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${date}-01T00:00:00Z`))
+      : formatDate(date),
+  );
+}
 function pdfCell(value: Cell, kind: ColumnKind): string {
   if (value === null) return "-";
-  if (typeof value !== "number") return plainPdfText(value);
+  if (typeof value !== "number") return plainPdfText(pdfDateText(value));
   if (kind === "money") return `${value < 0 ? "-" : ""}$${Math.abs(value).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   return kind === "percent" ? percent(value) : String(value);
 }
@@ -169,7 +176,7 @@ export async function makeReportPdf(report: ExportReport): Promise<Blob> {
   const line = (text: string, size: number, bold = false) => {
     doc.setFont("helvetica", bold ? "bold" : "normal");
     doc.setFontSize(size); doc.setTextColor(25);
-    const lines = doc.splitTextToSize(plainPdfText(text), width);
+    const lines = doc.splitTextToSize(plainPdfText(pdfDateText(text)), width);
     doc.text(lines, left, y);
     y += lines.length * size * 1.25 + 5;
   };
@@ -208,6 +215,7 @@ export async function makeReportPdf(report: ExportReport): Promise<Blob> {
     };
     if (section.aging) table(["Aging", "Amount"], section.aging, ["text", "money"]);
     table(section.headings, section.rows, section.kinds);
+    y += 12;
   }
   const pages = doc.getNumberOfPages();
   const created = plainPdfText(new Intl.DateTimeFormat("en-US", {
@@ -228,7 +236,7 @@ export async function makeReportCsv(report: ExportReport): Promise<Blob> {
   // Pass numeric cells to Papa as numbers so escapeFormulae never prefixes a negative amount.
   // Then apply the required decimal display to the safe numeric token, not to a text cell.
   const row = (values: Cell[], kinds: ColumnKind[] = []) => lines.push(values.map((value, i) => {
-    const encoded = Papa.unparse([[value ?? "-"]], { escapeFormulae: true });
+    const encoded = Papa.unparse([[typeof value === "string" ? value.trimStart() : value ?? ""]], { escapeFormulae: true });
     return typeof value === "number" && kinds[i] === "money" ? Number(encoded).toFixed(2)
       : typeof value === "number" && kinds[i] === "percent" ? (Math.round(value * 10) / 10 || 0).toFixed(1) : encoded;
   }).join(","));

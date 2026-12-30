@@ -1,5 +1,5 @@
 # Current tasks
 
-- [x] Add sorting to Reports tables and keep choices across report controls.
-- [x] Add the three Reports downloads using the existing calculations.
-- [x] Verify all 2022 downloads, sortable headings, simulated open lists, and PDF layout.
+- [x] Clean up PDF and CSV report formatting.
+- [x] Replace Home numbers with shared report totals and open-balance cards; add overdue attention items.
+- [x] Compare five ranges with Reports, check simulated data and three widths, and inspect 2022 downloads.

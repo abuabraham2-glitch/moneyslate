@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import Papa from 'papaparse';
-import { agingSortValue, breakdownSortValue, buildExportReport, exportFilename, makeReportCsv, nextReportSort, plainPdfText, sortReportRows, type ExportOptions } from '../lib/report-export';
+import { agingSortValue, breakdownSortValue, buildExportReport, exportFilename, makeReportCsv, makeReportPdf, nextReportSort, plainPdfText, sortReportRows, type ExportOptions } from '../lib/report-export';
 import { type ReportData } from '../lib/reports';
 
 const data: ReportData = {
@@ -66,4 +66,27 @@ test('CSV leaves missing values blank and removes category indentation', async (
   assert.ok(rows.some(r=>r[0]==='Office' && r[1]==='2.00'));
   assert.ok(rows.some(r=>r[0]==='I' && r[2]==='' && r[3]===''));
   assert.ok(!rows.some(r=>r.some(c=>c==='-' || c==="'-")));
+});
+test('PDF preserves date-like numbers and names and formats only real date fields', async () => {
+  const numbers = ['1043-12', '1043-45', '2026-01-15'];
+  const report = buildExportReport({...options, companyName:'Company 1043-45', data:{...data,
+    invoices:numbers.map((number,i)=>({...data.invoices[0]!, id:`i${i}`, invoice_number:number,
+      client:'Studio 2020-12', total:100, issue_date:'2022-06-01', due_date:'2026-12-30'})),
+    bills:numbers.map((number,i)=>({id:`b${i}`, bill_number:number, vendor:'Vendor 1043-45',
+      total:50, status:'unpaid', bill_date:'2022-06-01', date_paid:null, due_date:'2026-12-30'})),
+    products:[{id:'p',name:'Item 1043-12'}],
+    lines:[{id:'l',invoice_id:'i0',product_service_id:'p',description:'',line_total:100}],
+  }},'full-report');
+  const pdf = await (await makeReportPdf(report)).text();
+  // jsPDF writes these ASCII strings in its uncompressed PDF text operators.
+  for (const text of [...numbers,'Studio 2020-12','Vendor 1043-45','Item 1043-12','Company 1043-45']) {
+    assert.ok(pdf.includes(`(${text})`), `PDF must preserve ${text}`);
+  }
+  for (const text of ['Jun 2022','Dec 30, 2026','All open as of Dec 30, 2026']) {
+    assert.ok(pdf.includes(`(${text})`), `PDF must print ${text}`);
+  }
+  assert.ok(!pdf.includes('(Dec 1043)'));
+  const csv = await (await makeReportCsv(report)).text();
+  assert.ok(csv.includes('2022-06'));assert.ok(csv.includes('2026-12-30'));
+  assert.ok(!csv.includes('Jun 2022'));assert.ok(!csv.includes('Dec 30, 2026'));
 });

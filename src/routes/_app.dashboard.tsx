@@ -5,10 +5,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
 import { addDays, formatCurrency, formatDate, todayPacific } from "@/lib/format";
 import {
-  AGING_BUCKETS, getAging, getPresetRange, getProfitAndLoss, getReportYears,
-  getYearRange, loadReportData, roundCents, type Aging,
+  AGING_BUCKETS, getAging, getPresetRange, getProfitAndLoss,
+  loadReportData, roundCents, type Aging,
 } from "@/lib/reports";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_app/dashboard")({
@@ -27,13 +26,13 @@ const CARD = "min-w-0 rounded-xl bg-[#2D3838] p-5";
 const MUTED = "text-[#A39E96]";
 const PILL = "rounded-full px-4 py-2 text-sm font-medium transition-colors";
 const SELECTED = "bg-[#D8E5D2] text-[#232929]";
-const UNSELECTED = "bg-[#2D3838] text-[#A39E96] hover:text-[#D8E5D2]";
+const UNSELECTED = "bg-[#232929] text-[#A39E96] hover:text-[#D8E5D2]";
 const PRESETS = [
   { value: "this_month", label: "This month" },
   { value: "last_month", label: "Last month" },
   { value: "ytd", label: "Year to date" },
 ] as const;
-type HomePreset = (typeof PRESETS)[number]["value"] | "annual";
+type HomePreset = (typeof PRESETS)[number]["value"];
 
 function relativeDate(dateStr: string | null | undefined): string {
   if (!dateStr) return "";
@@ -65,8 +64,7 @@ function Dashboard() {
   const hour = now.getHours();
   const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
   const [preset, setPreset] = useState<HomePreset>("this_month");
-  const [year, setYear] = useState(() => Number(today.slice(0, 4)) - 1);
-  const range = preset === "annual" ? getYearRange(year) : getPresetRange(preset, today);
+  const range = getPresetRange(preset, today);
   const reports = useQuery({
     queryKey: ["dashboard-reports"], queryFn: loadReportData,
     staleTime: 0, gcTime: 0, refetchOnMount: "always",
@@ -94,13 +92,13 @@ function Dashboard() {
   const oldestInvoice = overdueInvoices[0];
   if (oldestInvoice) items.push(
     <ActionItem key="overdue-invoice" late title={`Invoice ${oldestInvoice.number} is overdue`}
-      description={`${oldestInvoice.name} · ${oldestInvoice.daysOverdue} days late · ${formatCurrency(oldestInvoice.amount)}${overdueInvoices.length > 1 ? ` · + ${overdueInvoices.length - 1} more` : ""}`}
+      description={`${oldestInvoice.name} · ${oldestInvoice.daysOverdue} day${oldestInvoice.daysOverdue === 1 ? "" : "s"} late · ${formatCurrency(oldestInvoice.amount)}${overdueInvoices.length > 1 ? ` · + ${overdueInvoices.length - 1} more` : ""}`}
       button={{ label: "View", onClick: () => navigate({ to: "/invoices/$id", params: { id: oldestInvoice.id } }) }} />,
   );
   const overdueBills = billAging?.rows.filter((row) => row.daysOverdue > 0) ?? [];
   for (const bill of overdueBills) items.push(
     <ActionItem key={bill.id} late title={`Pay ${bill.name} bill`}
-      description={`${bill.daysOverdue} days late · ${formatCurrency(bill.amount)}`}
+      description={`${bill.daysOverdue} day${bill.daysOverdue === 1 ? "" : "s"} late · ${formatCurrency(bill.amount)}`}
       button={{ label: "Pay", onClick: () => navigate({ to: "/bills/$id", params: { id: bill.id } }) }} />,
   );
   const allDrafts = drafts.data ?? [];
@@ -138,18 +136,11 @@ function Dashboard() {
               : reports.isError || drafts.isError ? <LoadError onRetry={() => { void reports.refetch(); void drafts.refetch(); }} />
               : items.length ? <div className="space-y-2">{items}</div> : <p className={MUTED}>All clear!</p>}
           </section>
-          <section aria-label="Business at a glance" className={CARD}>
+          <section aria-label="Business at a glance" className={cn(CARD, "lg:col-start-2 lg:row-start-1 lg:row-span-2")}>
             <h2 className="mb-4 text-xl font-medium">Business at a glance</h2>
             <div role="group" aria-label="Date range" className="mb-3 flex flex-wrap items-center gap-2">
               {PRESETS.map((pill) => <button key={pill.value} type="button" aria-pressed={preset === pill.value}
                 onClick={() => setPreset(pill.value)} className={cn(PILL, preset === pill.value ? SELECTED : UNSELECTED)}>{pill.label}</button>)}
-              <div className={cn("flex items-center rounded-full", preset === "annual" ? SELECTED : UNSELECTED)}>
-                <button type="button" aria-pressed={preset === "annual"} onClick={() => setPreset("annual")} className="rounded-full py-2 pl-4 pr-1 text-sm font-medium">Annually</button>
-                <Select value={String(year)} onValueChange={(value) => { setYear(Number(value)); setPreset("annual"); }}>
-                  <SelectTrigger aria-label="Year" className="w-auto gap-1 rounded-full border-0 pl-2 pr-3 font-medium shadow-none"><SelectValue /></SelectTrigger>
-                  <SelectContent>{getReportYears(today).map((value) => <SelectItem key={value} value={String(value)}>{value}</SelectItem>)}</SelectContent>
-                </Select>
-              </div>
             </div>
             <p className={cn("text-sm", MUTED)}>{formatDate(range.from)} to {formatDate(range.to)}</p>
             <p className={cn("mt-1 text-xs", MUTED)}>Counted by invoice date</p>
@@ -162,13 +153,15 @@ function Dashboard() {
                 <p className={cn("text-xs", MUTED)}>Vendor bills {formatCurrency(pnl.costOfGoods)} + Expenses {formatCurrency(pnl.expenses)}</p>
               </div>}
           </section>
-        </div>
+        <div className="space-y-5 lg:col-start-1 lg:row-start-2">
         {reports.isFetching ? <p role="status" className={MUTED}>Loading open balances…</p>
           : reports.isError ? <LoadError onRetry={() => { void reports.refetch(); }} />
-          : invoiceAging && billAging && <div className="grid gap-5 md:grid-cols-2">
+          : invoiceAging && billAging && <div className="grid gap-5">
             <OpenBalanceCard title="Invoices owed to me" aging={invoiceAging} empty="Nothing owed to you right now." />
             <OpenBalanceCard title="Bills I owe" aging={billAging} empty="You don't owe anything right now." />
           </div>}
+        </div>
+        </div>
         <div className="pt-8 text-center"><Link to="/reports" className="text-sm text-[#A39E96]">See charts and reports →</Link></div>
       </div>
     </div>
@@ -191,7 +184,9 @@ function OpenBalanceCard({ title, aging, empty }: { title: string; aging: Aging;
   const notDue = aging.buckets["Not due yet"];
   const barTotal = Math.max(0, overdue) + Math.max(0, notDue);
   return <section aria-label={title} className={CARD}>
-    <h2 className="text-xl font-medium">{title}</h2><p className="my-4 text-3xl font-medium tabular-nums">{formatCurrency(aging.total)}</p>
+    <div className="mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+      <h2 className="text-lg font-medium">{title}</h2><p className="text-xl font-medium tabular-nums">{formatCurrency(aging.total)}</p>
+    </div>
     <div className="mb-2 flex flex-wrap justify-between gap-2 text-xs">
       <span className="text-[#E24B4A]">Overdue {formatCurrency(overdue)}</span><span className={MUTED}>Not due yet {formatCurrency(notDue)}</span>
     </div>

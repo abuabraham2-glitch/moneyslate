@@ -153,16 +153,15 @@ export function plainPdfText(value: string): string {
 }
 
 const percent = (value: number) => `${(Math.round(value * 10) / 10 || 0).toFixed(1)}%`;
-function pdfDateText(value: string): string {
-  return value.replace(/\b\d{4}-\d{2}(?:-\d{2})?\b/g, (date) =>
-    date.length === 7
-      ? new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${date}-01T00:00:00Z`))
-      : formatDate(date),
-  );
-}
-function pdfCell(value: Cell, kind: ColumnKind): string {
+function pdfCell(value: Cell, kind: ColumnKind, dateKind?: "month" | "date"): string {
   if (value === null) return "-";
-  if (typeof value !== "number") return plainPdfText(pdfDateText(value));
+  if (typeof value !== "number") {
+    if (value && dateKind === "month" && value !== "Total") return new Intl.DateTimeFormat("en-US", {
+      month: "short", year: "numeric", timeZone: "UTC",
+    }).format(new Date(`${value}-01T00:00:00Z`));
+    if (value && dateKind === "date") return formatDate(value);
+    return plainPdfText(value);
+  }
   if (kind === "money") return `${value < 0 ? "-" : ""}$${Math.abs(value).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   return kind === "percent" ? percent(value) : String(value);
 }
@@ -176,7 +175,7 @@ export async function makeReportPdf(report: ExportReport): Promise<Blob> {
   const line = (text: string, size: number, bold = false) => {
     doc.setFont("helvetica", bold ? "bold" : "normal");
     doc.setFontSize(size); doc.setTextColor(25);
-    const lines = doc.splitTextToSize(plainPdfText(pdfDateText(text)), width);
+    const lines = doc.splitTextToSize(plainPdfText(text), width);
     doc.text(lines, left, y);
     y += lines.length * size * 1.25 + 5;
   };
@@ -192,15 +191,15 @@ export async function makeReportPdf(report: ExportReport): Promise<Blob> {
     const requiredHeight = firstRowsHeight + (section.aging ? 200 : 0);
     if (y + requiredHeight > 750) { doc.addPage(); y = 42; }
     line(section.title, 12, true);
-    if (section.note) line(section.note, 9);
-    const table = (headings: string[], rows: Cell[][], kinds: ColumnKind[]) => {
+    if (section.note) line(section.aging ? `All open as of ${formatDate(options.today)}` : section.note, 9);
+    const table = (headings: string[], rows: Cell[][], kinds: ColumnKind[], dateColumns: Record<number, "month" | "date"> = {}) => {
       const columnStyles = Object.fromEntries(kinds.map((kind, i) => [i, {
         halign: kind === "text" ? "left" as const : "right" as const,
         ...(kind !== "text" ? { cellWidth: kinds.length === 5 ? 76 : 92 } : {}),
       }]));
       autoTable(doc, {
         startY: y, margin: { left, right: 36, top: 36, bottom: 42 }, tableWidth: width,
-        head: [headings.map(plainPdfText)], body: rows.map((row) => row.map((value, i) => pdfCell(value, kinds[i] ?? "text"))),
+        head: [headings.map(plainPdfText)], body: rows.map((row) => row.map((value, i) => pdfCell(value, kinds[i] ?? "text", dateColumns[i]))),
         theme: "grid", showHead: "everyPage", rowPageBreak: "avoid",
         styles: { font: "helvetica", fontSize: 9, textColor: 25, fillColor: 255, lineColor: 190, lineWidth: 0.3, cellPadding: 5, overflow: "linebreak" },
         headStyles: { fillColor: 235, textColor: 15, fontStyle: "bold", halign: "right" },
@@ -214,7 +213,8 @@ export async function makeReportPdf(report: ExportReport): Promise<Blob> {
       y += 16;
     };
     if (section.aging) table(["Aging", "Amount"], section.aging, ["text", "money"]);
-    table(section.headings, section.rows, section.kinds);
+    table(section.headings, section.rows, section.kinds, section.title === "Sales by month" ? { 0: "month" }
+      : section.title === "Who owes me" || section.title === "What I owe" ? { 2: "date" } : {});
     y += 12;
   }
   const pages = doc.getNumberOfPages();

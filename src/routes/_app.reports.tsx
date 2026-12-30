@@ -1,6 +1,490 @@
+import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { ChevronDown, ChevronRight } from "lucide-react";
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { PageContainer, PageHeader } from "@/components/page-header";
-import { Card, CardContent } from "@/components/ui/card";
-export const Route = createFileRoute("/_app/reports")({ component: () => (
-  <PageContainer><PageHeader title="Reports" description="P&L, A/R aging, A/P aging, sales by client — next iteration" /><Card><CardContent className="p-12 text-center text-muted-foreground">Up next.</CardContent></Card></PageContainer>
-)});
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { formatCurrency, formatDate, todayPacific } from "@/lib/format";
+import {
+  getCategoryRows,
+  getLastYearRange,
+  getOpenTotals,
+  getPercentChange,
+  getPresetRange,
+  getProfitAndLoss,
+  getRangeProblem,
+  getReportYears,
+  getSalesByMonth,
+  getYearRange,
+  loadReportData,
+  roundCents,
+  type CountBy,
+  type MonthSales,
+  type ProfitAndLoss,
+  type RangePreset,
+  type ReportRange,
+} from "@/lib/reports";
+import { cn } from "@/lib/utils";
+
+export const Route = createFileRoute("/_app/reports")({ component: ReportsPage });
+
+const THIS_PERIOD_COLOR = "#D8E5D2";
+const LAST_YEAR_COLOR = "#997839";
+const CARD = "rounded-xl bg-[#2D3838] p-5";
+const PILL = "rounded-full px-4 py-2 text-sm font-medium transition-colors";
+const SELECTED = "bg-[#D8E5D2] text-[#232929]";
+const UNSELECTED = "bg-[#2D3838] text-[#A39E96] hover:text-[#D8E5D2]";
+
+const PILLS_BEFORE_YEAR = [
+  { preset: "this_month", label: "This month" },
+  { preset: "last_month", label: "Last month" },
+  { preset: "this_quarter", label: "This quarter" },
+  { preset: "ytd", label: "Year to date" },
+] as const;
+const PILLS_AFTER_YEAR = [
+  { preset: "trailing_6", label: "Trailing 6" },
+  { preset: "trailing_12", label: "Trailing 12" },
+] as const;
+
+const showRange = (range: ReportRange) => `${formatDate(range.from)} to ${formatDate(range.to)}`;
+
+function ReportsPage() {
+  const today = todayPacific();
+  const [preset, setPreset] = useState<RangePreset>("ytd");
+  const [year, setYear] = useState(() => Number(today.slice(0, 4)) - 1);
+  const [custom, setCustom] = useState<ReportRange | null>(null);
+  const [countBy, setCountBy] = useState<CountBy>("invoiced");
+  const [compareTo, setCompareTo] = useState<"last_year" | "none">("last_year");
+
+  const { data, isError, isFetching, refetch } = useQuery({
+    queryKey: ["reports"],
+    queryFn: loadReportData,
+    staleTime: 0,
+    gcTime: 0,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    retry: 1,
+  });
+
+  const range: ReportRange =
+    preset === "annual"
+      ? getYearRange(year)
+      : preset === "custom"
+        ? (custom ?? getPresetRange("ytd", today))
+        : getPresetRange(preset, today);
+  const problem = getRangeProblem(range);
+  const comparing = compareTo === "last_year";
+  const lastYearRange = comparing && !problem ? getLastYearRange(range, today) : null;
+
+  const openCustom = () => {
+    if (!custom) setCustom(range);
+    setPreset("custom");
+  };
+
+  const pill = (value: RangePreset, label: string, onClick: () => void) => (
+    <button
+      key={value}
+      type="button"
+      aria-pressed={preset === value}
+      onClick={onClick}
+      className={cn(PILL, preset === value ? SELECTED : UNSELECTED)}
+    >
+      {label}
+    </button>
+  );
+
+  return (
+    <PageContainer className="text-[#D8E5D2]">
+      <PageHeader title="Reports" description="Sales, costs and profit" />
+
+      <div className="mb-6 space-y-4">
+        <div role="group" aria-label="Date range" className="flex flex-wrap items-center gap-2">
+          {PILLS_BEFORE_YEAR.map((p) => pill(p.preset, p.label, () => setPreset(p.preset)))}
+          <div className={cn("flex items-center rounded-full", preset === "annual" ? SELECTED : UNSELECTED)}>
+            <button
+              type="button"
+              aria-pressed={preset === "annual"}
+              onClick={() => setPreset("annual")}
+              className="rounded-full py-2 pl-4 pr-1 text-sm font-medium"
+            >
+              Annually
+            </button>
+            <Select
+              value={String(year)}
+              onValueChange={(v) => {
+                setYear(Number(v));
+                setPreset("annual");
+              }}
+            >
+              <SelectTrigger
+                aria-label="Year"
+                className="w-auto gap-1 rounded-full border-0 pl-2 pr-3 font-medium shadow-none"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {getReportYears(today).map((y) => (
+                  <SelectItem key={y} value={String(y)}>
+                    {y}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          {PILLS_AFTER_YEAR.map((p) => pill(p.preset, p.label, () => setPreset(p.preset)))}
+          {pill("custom", "Custom", openCustom)}
+        </div>
+
+        {preset === "custom" && (
+          <div className="flex flex-wrap gap-3">
+            <label className="space-y-1 text-xs text-[#A39E96]">
+              <span className="block">From</span>
+              <Input
+                type="date"
+                value={range.from}
+                onChange={(e) => setCustom({ ...range, from: e.target.value })}
+                className="w-40"
+              />
+            </label>
+            <label className="space-y-1 text-xs text-[#A39E96]">
+              <span className="block">To</span>
+              <Input
+                type="date"
+                value={range.to}
+                onChange={(e) => setCustom({ ...range, to: e.target.value })}
+                className="w-40"
+              />
+            </label>
+          </div>
+        )}
+
+        {problem ? (
+          <p role="alert" className="text-sm">
+            {problem}
+          </p>
+        ) : (
+          <div className="space-y-1 text-sm">
+            <p data-testid="range-dates">{showRange(range)}</p>
+            {comparing && (
+              <p data-testid="comparison-dates" className="text-[#A39E96]">
+                {lastYearRange
+                  ? `Compared to ${showRange(lastYearRange)}`
+                  : "These dates have not started yet, so there is nothing to compare."}
+              </p>
+            )}
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-[#A39E96]">
+          <div className="flex items-center gap-2">
+            <span id="count-by">Count by</span>
+            <div role="group" aria-labelledby="count-by" className="flex rounded-full bg-[#2D3838] p-1">
+              {(
+                [
+                  ["invoiced", "Invoiced"],
+                  ["paid", "Paid (cash)"],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={countBy === value}
+                  onClick={() => setCountBy(value)}
+                  className={cn(
+                    "rounded-full px-3 py-1.5 font-medium transition-colors",
+                    countBy === value ? SELECTED : UNSELECTED,
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <span id="compare-to">Compare to</span>
+            <Select value={compareTo} onValueChange={(v) => setCompareTo(v === "none" ? "none" : "last_year")}>
+              <SelectTrigger
+                aria-labelledby="compare-to"
+                className="w-48 border-[#3a4646] bg-[#2D3838] text-[#D8E5D2]"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="last_year">Same time last year</SelectItem>
+                <SelectItem value="none">No comparison</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+      </div>
+
+      {isFetching ? (
+        <div role="status" className={cn(CARD, "py-16 text-center text-sm text-[#A39E96]")}>
+          Loading reports…
+        </div>
+      ) : isError || !data ? (
+        <div role="alert" className={cn(CARD, "py-12 text-center")}>
+          <p className="text-sm">Your reports could not be loaded. Check your connection and try again.</p>
+          <button type="button" onClick={() => refetch()} className={cn(PILL, SELECTED, "mt-4")}>
+            Retry
+          </button>
+        </div>
+      ) : (
+        <ReportResults
+          data={data}
+          range={problem ? null : range}
+          lastYearRange={lastYearRange}
+          countBy={countBy}
+        />
+      )}
+    </PageContainer>
+  );
+}
+
+function ReportResults({
+  data,
+  range,
+  lastYearRange,
+  countBy,
+}: {
+  data: Awaited<ReturnType<typeof loadReportData>>;
+  range: ReportRange | null;
+  lastYearRange: ReportRange | null;
+  countBy: CountBy;
+}) {
+  const open = useMemo(() => getOpenTotals(data), [data]);
+  const current = range && getProfitAndLoss(data, range, countBy);
+  const previous = lastYearRange && getProfitAndLoss(data, lastYearRange, countBy);
+
+  return (
+    <div className="space-y-6">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <SummaryCard
+          label="Gross profit"
+          value={current && current.grossProfit}
+          hint="Sales minus vendor bills"
+        />
+        <SummaryCard label="Net profit" value={current && current.netProfit} hint="After all expenses" />
+        <SummaryCard label="Owed to me" value={open.owedToMe} hint="All open" alert={open.owedToMe > 0} />
+        <SummaryCard label="I owe" value={open.iOwe} hint="All open" alert={open.iOwe > 0} />
+      </div>
+      {range && current && (
+        <>
+          <SalesChart
+            months={getSalesByMonth(data, range, lastYearRange, countBy)}
+            thisPeriodTotal={current.sales}
+            lastYearTotal={previous && previous.sales}
+          />
+          <ProfitAndLossTable current={current} previous={previous} />
+        </>
+      )}
+    </div>
+  );
+}
+
+function SummaryCard({
+  label,
+  value,
+  hint,
+  alert = false,
+}: {
+  label: string;
+  value: number | null;
+  hint: string;
+  alert?: boolean;
+}) {
+  return (
+    <section aria-label={label} className={CARD}>
+      <p className="text-sm text-[#A39E96]">{label}</p>
+      <p className={cn("mt-2 text-2xl font-semibold tabular-nums", alert && "text-[#E24B4A]")}>
+        {value === null ? "—" : formatCurrency(value)}
+      </p>
+      <p className="mt-1 text-xs text-[#A39E96]">{hint}</p>
+    </section>
+  );
+}
+
+/** "2026-01" becomes "Jan 2026". */
+const monthLabel = (month: string) => {
+  const [name, , year] = formatDate(`${month}-01`).split(" ");
+  return `${name} ${year}`;
+};
+const shortDollars = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
+
+function SalesChart({
+  months,
+  thisPeriodTotal,
+  lastYearTotal,
+}: {
+  months: MonthSales[];
+  thisPeriodTotal: number;
+  lastYearTotal: number | null;
+}) {
+  const comparing = lastYearTotal !== null;
+  return (
+    <section aria-label="Sales by month" className={CARD}>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-lg font-semibold">Sales by month</h2>
+        <div data-testid="chart-legend" className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
+          <LegendItem color={THIS_PERIOD_COLOR} label="This period" total={thisPeriodTotal} />
+          {comparing && <LegendItem color={LAST_YEAR_COLOR} label="Last year" total={lastYearTotal} />}
+        </div>
+      </div>
+      <div className="overflow-x-auto">
+        <div className="h-72" style={{ minWidth: months.length * 44 + 64 }}>
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={months} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+              <CartesianGrid vertical={false} stroke="#3a4646" />
+              <XAxis
+                dataKey="month"
+                tickFormatter={(m: string) => monthLabel(m).replace(/ \d\d/, " ’")}
+                tick={{ fill: "#A39E96", fontSize: 12 }}
+                axisLine={{ stroke: "#3a4646" }}
+                tickLine={false}
+              />
+              <YAxis
+                width={64}
+                tickFormatter={(v: number) => shortDollars.format(v)}
+                tick={{ fill: "#A39E96", fontSize: 12 }}
+                axisLine={false}
+                tickLine={false}
+              />
+              <Tooltip
+                cursor={{ fill: "#3a4646", opacity: 0.5 }}
+                content={({ active, payload }) => {
+                  const row = payload?.[0]?.payload as MonthSales | undefined;
+                  if (!active || !row) return null;
+                  return (
+                    <div className="rounded-lg border border-[#3a4646] bg-[#232929] p-3 text-sm text-[#D8E5D2]">
+                      <p className="mb-1 font-medium">{monthLabel(row.month)}</p>
+                      <LegendItem color={THIS_PERIOD_COLOR} label="This period" total={row.thisPeriod} />
+                      {comparing && (
+                        <LegendItem color={LAST_YEAR_COLOR} label="Last year" total={row.lastYear} />
+                      )}
+                    </div>
+                  );
+                }}
+              />
+              <Bar
+                dataKey="thisPeriod"
+                name="This period"
+                fill={THIS_PERIOD_COLOR}
+                radius={[3, 3, 0, 0]}
+                maxBarSize={48}
+                isAnimationActive={false}
+              />
+              {comparing && (
+                <Bar
+                  dataKey="lastYear"
+                  name="Last year"
+                  fill={LAST_YEAR_COLOR}
+                  radius={[3, 3, 0, 0]}
+                  maxBarSize={48}
+                  isAnimationActive={false}
+                />
+              )}
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function LegendItem({ color, label, total }: { color: string; label: string; total: number }) {
+  return (
+    <p className="flex items-center gap-2">
+      <span aria-hidden className="size-3 shrink-0 rounded-sm" style={{ background: color }} />
+      <span className="text-[#A39E96]">{label}</span>
+      <span className="font-medium tabular-nums">{formatCurrency(total)}</span>
+    </p>
+  );
+}
+
+function ProfitAndLossTable({ current, previous }: { current: ProfitAndLoss; previous: ProfitAndLoss | null }) {
+  const [showCategories, setShowCategories] = useState(false);
+  const Chevron = showCategories ? ChevronDown : ChevronRight;
+
+  const row = (label: React.ReactNode, now: number, before: number, key: string, className?: string) => (
+    <tr key={key} className={cn("border-t border-[#3a4646]", className)}>
+      <th scope="row" className="py-3 pr-4 text-left [font-weight:inherit]">
+        {label}
+      </th>
+      <AmountCells now={now} before={previous ? before : null} />
+    </tr>
+  );
+
+  return (
+    <section aria-label="Profit & Loss" className={CARD}>
+      <h2 className="mb-3 text-lg font-semibold">Profit &amp; Loss</h2>
+      <div className="overflow-x-auto">
+        <table className={cn("w-full text-sm", previous && "min-w-[640px]")}>
+          <thead>
+            <tr className="text-[#A39E96]">
+              <th className="py-2 pr-4">
+                <span className="sr-only">Line</span>
+              </th>
+              {(previous ? ["This period", "Last year", "$ change", "% change"] : ["This period"]).map((h) => (
+                <th key={h} scope="col" className="py-2 pl-4 text-right font-medium">
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {row("Sales", current.sales, previous?.sales ?? 0, "sales")}
+            {row("Cost of goods (vendor bills)", current.costOfGoods, previous?.costOfGoods ?? 0, "cost")}
+            {row("Gross profit", current.grossProfit, previous?.grossProfit ?? 0, "gross", "font-bold")}
+            {row(
+              <button
+                type="button"
+                aria-expanded={showCategories}
+                onClick={() => setShowCategories((v) => !v)}
+                className="flex items-center gap-1"
+              >
+                Expenses
+                <Chevron aria-hidden className="size-4 text-[#A39E96]" />
+              </button>,
+              current.expenses,
+              previous?.expenses ?? 0,
+              "expenses",
+            )}
+            {showCategories &&
+              getCategoryRows(current, previous).map((c) =>
+                row(
+                  <span className="block pl-5">{c.name}</span>,
+                  c.current,
+                  c.previous,
+                  `category-${c.name}`,
+                  "text-[#A39E96]",
+                ),
+              )}
+            {row("Net profit", current.netProfit, previous?.netProfit ?? 0, "net", "text-lg font-bold")}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+function AmountCells({ now, before }: { now: number; before: number | null }) {
+  const cell = "whitespace-nowrap py-3 pl-4 text-right tabular-nums";
+  if (before === null) return <td className={cell}>{formatCurrency(now)}</td>;
+  const percent = getPercentChange(now, before);
+  return (
+    <>
+      <td className={cell}>{formatCurrency(now)}</td>
+      <td className={cell}>{formatCurrency(before)}</td>
+      <td className={cell}>{formatCurrency(roundCents(now - before))}</td>
+      <td className={cell}>{percent === null ? "—" : `${(Math.round(percent * 10) / 10 || 0).toFixed(1)}%`}</td>
+    </>
+  );
+}

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight } from "lucide-react";
@@ -48,6 +48,9 @@ export const Route = createFileRoute("/_app/reports")({
 const THIS_PERIOD_COLOR = "#D8E5D2";
 const LAST_YEAR_COLOR = "#997839";
 const CARD = "rounded-xl bg-[#2D3838] p-5";
+type CardTitle = "Sales by month" | "Profit & Loss" | "Sales by client" | "Sales by item" | "Expenses by category" | "Vendor costs";
+type CardExpansion = Record<CardTitle, boolean>;
+
 const PILL = "rounded-full px-4 py-2 text-sm font-medium transition-colors";
 const SELECTED = "bg-[#D8E5D2] text-[#232929]";
 const UNSELECTED = "bg-[#2D3838] text-[#A39E96] hover:text-[#D8E5D2]";
@@ -67,6 +70,15 @@ const showRange = (range: ReportRange) => `${formatDate(range.from)} to ${format
 
 function ReportsPage() {
   const today = todayPacific();
+  const [expanded, setExpanded] = useState<CardExpansion>({
+    "Sales by month": false,
+    "Profit & Loss": true,
+    "Sales by client": false,
+    "Sales by item": false,
+    "Expenses by category": false,
+    "Vendor costs": false,
+  });
+  const toggleCard = (title: CardTitle) => setExpanded((cards) => ({ ...cards, [title]: !cards[title] }));
   const [preset, setPreset] = useState<RangePreset>("ytd");
   const [year, setYear] = useState(() => Number(today.slice(0, 4)) - 1);
   const [custom, setCustom] = useState<ReportRange | null>(null);
@@ -253,6 +265,8 @@ function ReportsPage() {
           range={problem ? null : range}
           lastYearRange={lastYearRange}
           countBy={countBy}
+          expanded={expanded}
+          toggleCard={toggleCard}
         />
       )}
     </PageContainer>
@@ -264,11 +278,15 @@ function ReportResults({
   range,
   lastYearRange,
   countBy,
+  expanded,
+  toggleCard,
 }: {
   data: Awaited<ReturnType<typeof loadReportData>>;
   range: ReportRange | null;
   lastYearRange: ReportRange | null;
   countBy: CountBy;
+  expanded: CardExpansion;
+  toggleCard: (title: CardTitle) => void;
 }) {
   const open = useMemo(() => getOpenTotals(data), [data]);
   const current = range && getProfitAndLoss(data, range, countBy);
@@ -289,25 +307,67 @@ function ReportResults({
       </div>
       {range && current && (
         <>
+          <ReportCard title="Sales by month" total={current.sales} expanded={expanded["Sales by month"]} onToggle={() => toggleCard("Sales by month")}>
           <SalesChart
             months={getSalesByMonth(data, range, lastYearRange, countBy)}
             thisPeriodTotal={current.sales}
             lastYearTotal={previous && previous.sales}
           />
-          <ProfitAndLossTable current={current} previous={previous} />
-          {breakdowns && <div className="grid min-w-0 gap-4 lg:grid-cols-2">
-            <BreakdownCard title="Sales by client" breakdown={breakdowns.clients} />
-            <BreakdownCard title="Sales by item" breakdown={breakdowns.items} />
-            <BreakdownCard title="Expenses by category" breakdown={breakdowns.categories} />
-            <BreakdownCard title="Vendor costs" breakdown={breakdowns.vendors} />
+          </ReportCard>
+          <ReportCard title="Profit & Loss" total={current.netProfit} totalLabel="Net profit" expanded={expanded["Profit & Loss"]} onToggle={() => toggleCard("Profit & Loss")}>
+            <ProfitAndLossTable current={current} previous={previous} />
+          </ReportCard>
+          {breakdowns && <div className="min-w-0 space-y-6">
+            <ReportCard title="Sales by client" total={breakdowns.clients.total} expanded={expanded["Sales by client"]} onToggle={() => toggleCard("Sales by client")}>
+              <BreakdownCard breakdown={breakdowns.clients} />
+            </ReportCard>
+            <ReportCard title="Sales by item" total={breakdowns.items.total} expanded={expanded["Sales by item"]} onToggle={() => toggleCard("Sales by item")}>
+              <BreakdownCard breakdown={breakdowns.items} />
+            </ReportCard>
+            <ReportCard title="Expenses by category" total={breakdowns.categories.total} expanded={expanded["Expenses by category"]} onToggle={() => toggleCard("Expenses by category")}>
+              <BreakdownCard breakdown={breakdowns.categories} />
+            </ReportCard>
+            <ReportCard title="Vendor costs" total={breakdowns.vendors.total} expanded={expanded["Vendor costs"]} onToggle={() => toggleCard("Vendor costs")}>
+              <BreakdownCard breakdown={breakdowns.vendors} />
+            </ReportCard>
           </div>}
         </>
       )}
-      <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+      <div className="grid min-w-0 gap-4 xl:grid-cols-2">
         <AgingCard kind="invoices" aging={getAging(data, "invoices", todayPacific())} />
         <AgingCard kind="bills" aging={getAging(data, "bills", todayPacific())} />
       </div>
     </div>
+  );
+}
+
+function ReportCard({ title, total, totalLabel, expanded, onToggle, children }: {
+  title: CardTitle;
+  total: number;
+  totalLabel?: string;
+  expanded: boolean;
+  onToggle: () => void;
+  children: React.ReactNode;
+}) {
+  const contentId = useId();
+  const Chevron = expanded ? ChevronDown : ChevronRight;
+  return (
+    <section aria-label={title} className={cn(CARD, "min-w-0")}>
+      <h2>
+        <button type="button" aria-expanded={expanded} aria-controls={contentId} onClick={onToggle}
+          className="flex w-full items-center gap-3 rounded-sm text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#D8E5D2]">
+          <Chevron aria-hidden className="size-5 shrink-0 text-[#A39E96]" />
+          <span className="min-w-0 flex-1 text-lg font-semibold">{title}</span>
+          <span className="shrink-0 text-right">
+            {totalLabel && <span className="block text-xs text-[#A39E96]">{totalLabel}</span>}
+            <span className="whitespace-nowrap text-sm font-semibold tabular-nums sm:text-lg">{formatCurrency(total)}</span>
+          </span>
+        </button>
+      </h2>
+      <div id={contentId} hidden={!expanded}>
+        {expanded && <div className="mt-4 min-w-0">{children}</div>}
+      </div>
+    </section>
   );
 }
 
@@ -356,16 +416,15 @@ function SalesChart({
 }) {
   const comparing = lastYearTotal !== null;
   return (
-    <section aria-label="Sales by month" className={CARD}>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold">Sales by month</h2>
+    <div>
+      <div className="mb-4 flex flex-wrap items-center justify-end gap-3">
         <div data-testid="chart-legend" className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
           <LegendItem color={THIS_PERIOD_COLOR} label="This period" total={thisPeriodTotal} />
           {comparing && <LegendItem color={LAST_YEAR_COLOR} label="Last year" total={lastYearTotal} />}
         </div>
       </div>
       <div className="overflow-x-auto">
-        <div className="h-72" style={{ minWidth: months.length * 44 + 64 }}>
+        <div className="h-72 min-w-[480px] sm:min-w-0">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={months} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
               <CartesianGrid vertical={false} stroke="#3a4646" />
@@ -421,7 +480,7 @@ function SalesChart({
           </ResponsiveContainer>
         </div>
       </div>
-    </section>
+    </div>
   );
 }
 
@@ -449,10 +508,8 @@ function ProfitAndLossTable({ current, previous }: { current: ProfitAndLoss; pre
   );
 
   return (
-    <section aria-label="Profit & Loss" className={CARD}>
-      <h2 className="mb-3 text-lg font-semibold">Profit &amp; Loss</h2>
       <div className="overflow-x-auto">
-        <table className={cn("w-full text-sm", previous && "min-w-[640px]")}>
+        <table className={cn("w-full text-sm", previous && "min-w-[640px] sm:min-w-0")}>
           <thead>
             <tr className="text-[#A39E96]">
               <th className="py-2 pr-4">
@@ -497,7 +554,6 @@ function ProfitAndLossTable({ current, previous }: { current: ProfitAndLoss; pre
           </tbody>
         </table>
       </div>
-    </section>
   );
 }
 
@@ -518,7 +574,7 @@ function AmountCells({ now, before }: { now: number; before: number | null }) {
 const percentText = (value: number | null) => value === null ? "—" : `${(Math.round(value * 10) / 10 || 0).toFixed(1)}%`;
 const NUMBER_CELL = "whitespace-nowrap py-3 pl-4 text-right tabular-nums";
 
-function BreakdownCard({ title, breakdown }: { title: string; breakdown: Breakdown }) {
+function BreakdownCard({ breakdown }: { breakdown: Breakdown }) {
   const [showAll, setShowAll] = useState(false);
   const comparing = breakdown.previousTotal !== null;
   const cells = (amount: number, previous: number) => <>
@@ -529,25 +585,31 @@ function BreakdownCard({ title, breakdown }: { title: string; breakdown: Breakdo
       <td className={NUMBER_CELL}>{percentText(getPercentChange(amount, previous))}</td>
     </>}
   </>;
-  return <section aria-label={title} className={cn(CARD, "min-w-0")}>
-    <h2 className="mb-3 text-lg font-semibold">{title}</h2>
+  return <div className="min-w-0">
     {breakdown.rows.every((row) => row.current === 0) && <p className="mb-3 text-sm text-[#A39E96]">Nothing in these dates.</p>}
     <div className="overflow-x-auto">
-      <table className={cn("w-full text-sm", comparing ? "min-w-[600px]" : "min-w-[360px]")}>
+      <table className={cn("w-full text-sm", comparing ? "min-w-[600px] sm:min-w-0" : "min-w-[360px] sm:min-w-0")}>
         <thead><tr className="text-[#A39E96]">
           {["Name", "This period", "% of total", ...(comparing ? ["Last year", "% change"] : [])].map((name, i) => <th key={name} scope="col" className={cn("py-2 font-medium", i === 0 ? "pr-4 text-left" : "pl-4 text-right")}>{name}</th>)}
         </tr></thead>
         <tbody>
           {(showAll ? breakdown.rows : breakdown.rows.slice(0, 10)).map((row) => <tr key={row.name} className="border-t border-[#3a4646]">
-            <th scope="row" className="py-3 pr-4 text-left font-normal">{row.name}</th>
+            <th scope="row" className="py-3 pr-4 text-left font-normal [overflow-wrap:anywhere]">{row.name}</th>
             {cells(row.current, row.previous)}
           </tr>)}
+          {breakdown.rows.length > 10 && <tr className="border-t border-[#3a4646]">
+            <td colSpan={comparing ? 5 : 3} className="py-2">
+              <button type="button" aria-expanded={showAll} onClick={() => setShowAll((v) => !v)} className={cn(PILL, UNSELECTED)}>
+                {showAll ? "Show top 10" : `Show all ${breakdown.rows.length}`}
+              </button>
+            </td>
+          </tr>}
           <tr className="border-t border-[#3a4646] font-bold"><th scope="row" className="py-3 pr-4 text-left">Total</th>{cells(breakdown.total, breakdown.previousTotal ?? 0)}</tr>
         </tbody>
       </table>
     </div>
-    {breakdown.rows.length > 10 && <button type="button" aria-expanded={showAll} onClick={() => setShowAll((v) => !v)} className={cn(PILL, UNSELECTED, "mt-3")}>{showAll ? "Show top 10" : "Show all"}</button>}
-  </section>;
+
+  </div>;
 }
 
 function AgingCard({ kind, aging }: { kind: "invoices" | "bills"; aging: Aging }) {
@@ -563,24 +625,24 @@ function AgingCard({ kind, aging }: { kind: "invoices" | "bills"; aging: Aging }
       </div>)}
     </div>
     {!aging.rows.length && <p className="mb-3 text-sm text-[#A39E96]">{invoices ? "Nothing is owed to you right now." : "You don't owe anything right now."}</p>}
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[600px] text-sm">
+    {aging.rows.length > 0 && <div className="overflow-x-auto">
+      <table className="w-full min-w-[420px] text-xs sm:min-w-0">
         <thead><tr className="text-[#A39E96]">
-          {["Number", invoices ? "Client" : "Vendor", "Due date", "Days overdue", "Amount"].map((name, i) => <th scope="col" key={name} className={cn("py-2 font-medium", i < 3 ? "pr-4 text-left" : "pl-4 text-right")}>{name}</th>)}
+          {["Number", invoices ? "Client" : "Vendor", "Due date", "Days overdue", "Amount"].map((name, i) => <th scope="col" key={name} className={cn("py-2 font-medium", i < 3 ? "pr-2 text-left" : "pl-2 text-right")}>{name}</th>)}
         </tr></thead>
         <tbody>
           {aging.rows.map((row) => <tr key={row.id} className="border-t border-[#3a4646]">
-            <th scope="row" className="py-3 pr-4 text-left font-normal">
+            <th scope="row" className="py-2 pr-2 text-left font-normal">
               {invoices ? <Link to="/invoices/$id" params={{ id: row.id }} className="underline underline-offset-4">{row.number}</Link> : <Link to="/bills/$id" params={{ id: row.id }} className="underline underline-offset-4">{row.number}</Link>}
             </th>
-            <td className="py-3 pr-4">{row.name}</td>
-            <td className="whitespace-nowrap py-3 pr-4">{formatDate(row.dueDate)}</td>
-            <td className={NUMBER_CELL}>{row.dueDate ? row.daysOverdue : "—"}</td>
-            <td className={cn(NUMBER_CELL, row.daysOverdue > 0 && "text-[#E24B4A]")}>{formatCurrency(row.amount)}</td>
+            <td className="py-2 pr-2 [overflow-wrap:anywhere]">{row.name}</td>
+            <td className="whitespace-nowrap py-2 pr-2">{formatDate(row.dueDate)}</td>
+            <td className="whitespace-nowrap py-2 pl-2 text-right tabular-nums">{row.dueDate ? row.daysOverdue : "—"}</td>
+            <td className={cn("whitespace-nowrap py-2 pl-2 text-right tabular-nums", row.daysOverdue > 0 && "text-[#E24B4A]")}>{formatCurrency(row.amount)}</td>
           </tr>)}
-          <tr className="border-t border-[#3a4646] font-bold"><th scope="row" colSpan={4} className="py-3 text-left">Total</th><td className={NUMBER_CELL}>{formatCurrency(aging.total)}</td></tr>
+          <tr className="border-t border-[#3a4646] font-bold"><th scope="row" colSpan={4} className="py-2 text-left">Total</th><td className="whitespace-nowrap py-2 pl-2 text-right tabular-nums">{formatCurrency(aging.total)}</td></tr>
         </tbody>
       </table>
-    </div>
+    </div>}
   </section>;
 }

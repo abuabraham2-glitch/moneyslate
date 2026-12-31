@@ -179,6 +179,15 @@ async function buildLines(opts: {
   return { lines };
 }
 
+// A push with no number must carry a request_id. The same request_id always returns the same
+// document, so a double click or a retry after a lost reply never makes a second one.
+function getRequestId(body: any): { requestId?: string; error?: string } {
+  const requestId = typeof body.request_id === "string" ? body.request_id.trim() : "";
+  if (!requestId) return { error: "request_id is required when no number is sent" };
+  if (requestId.length > 2000) return { error: "request_id is too long" };
+  return { requestId };
+}
+
 export const Route = createFileRoute("/api/command-center")({
   server: {
     handlers: {
@@ -261,7 +270,8 @@ export const Route = createFileRoute("/api/command-center")({
             if (!client) return err("Client not found", 404);
 
             const invoice_number = String(body.invoice_number || "").trim();
-            if (!invoice_number) return err("invoice_number is required", 400);
+            const request: ReturnType<typeof getRequestId> = invoice_number ? {} : getRequestId(body);
+            if (request.error) return err(request.error, 400);
 
             const built = await buildLines({
               body,
@@ -276,6 +286,26 @@ export const Route = createFileRoute("/api/command-center")({
             const paymentTerms = body.payment_terms || client.payment_terms || "Due Upon Receipt";
             const issueDate = todayPacific();
             const dueDate = body.due_date || addDaysFromTerms(issueDate, paymentTerms);
+
+            // No number sent: Money Slate makes one and saves the invoice and its lines together.
+            if (request.requestId) {
+              const { data, error } = await supabaseAdmin.rpc("create_numbered_invoice", {
+                p_request_id: request.requestId,
+                p_invoice: {
+                  client_id: client.id,
+                  client_po_number: body.client_po_number,
+                  issue_date: issueDate,
+                  due_date: dueDate,
+                  payment_terms: paymentTerms,
+                  subtotal,
+                  total: subtotal,
+                },
+                p_lines: built.lines,
+              });
+              if (error) return err(error.message, 500);
+              const made = data as { id: string; number: string; existing: boolean };
+              return ok({ success: true, id: made.id, invoice_number: made.number, existing: made.existing });
+            }
 
             const { data: inv, error } = await supabaseAdmin
               .from("invoices")
@@ -329,7 +359,31 @@ export const Route = createFileRoute("/api/command-center")({
             const subtotal = round2(built.lines.reduce((s, l) => s + l.line_total, 0));
 
             const po_number = String(body.internal_po_number || "").trim();
-            if (!po_number) return err("internal_po_number (vendor PO number) is required", 400);
+            const request: ReturnType<typeof getRequestId> = po_number ? {} : getRequestId(body);
+            if (request.error) return err(request.error, 400);
+
+            // No number sent: Money Slate makes one and saves the PO and its lines together.
+            if (request.requestId) {
+              const { data, error } = await supabaseAdmin.rpc("create_numbered_po", {
+                p_request_id: request.requestId,
+                p_po: {
+                  vendor_id: vendor.id,
+                  issue_date: todayPacific(),
+                  expected_delivery_date: body.expected_delivery_date,
+                  ship_to_name: body.ship_to?.name,
+                  ship_to_street: body.ship_to?.street,
+                  ship_to_city: body.ship_to?.city,
+                  ship_to_state: body.ship_to?.state,
+                  ship_to_zip: body.ship_to?.zip,
+                  subtotal,
+                  total: subtotal,
+                },
+                p_lines: built.lines,
+              });
+              if (error) return err(error.message, 500);
+              const made = data as { id: string; number: string; existing: boolean };
+              return ok({ success: true, id: made.id, po_number: made.number, existing: made.existing });
+            }
 
             const { data: po, error } = await supabaseAdmin
               .from("purchase_orders")

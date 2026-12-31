@@ -1,0 +1,13 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1798759201756,
+      "tag": "0000_create_numbered_command_center_documents",
+      "breakpoints": true
+    }
+  ]
+}

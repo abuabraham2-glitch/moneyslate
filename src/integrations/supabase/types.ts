@@ -430,6 +430,7 @@ export type Database = {
           payment_notes: string | null
           payment_terms: string | null
           reconciled_at: string | null
+          request_id: string | null
           status: Database["public"]["Enums"]["invoice_status"]
           subtotal: number
           tax_amount: number
@@ -453,6 +454,7 @@ export type Database = {
           payment_notes?: string | null
           payment_terms?: string | null
           reconciled_at?: string | null
+          request_id?: string | null
           status?: Database["public"]["Enums"]["invoice_status"]
           subtotal?: number
           tax_amount?: number
@@ -475,6 +477,7 @@ export type Database = {
           payment_notes?: string | null
           payment_terms?: string | null
           reconciled_at?: string | null
+          request_id?: string | null
           status?: Database["public"]["Enums"]["invoice_status"]
           subtotal?: number
           tax_amount?: number
@@ -584,6 +587,7 @@ export type Database = {
           memo: string | null
           notes: string | null
           po_number: string
+          request_id: string | null
           ship_to_city: string | null
           ship_to_name: string | null
           ship_to_state: string | null
@@ -606,6 +610,7 @@ export type Database = {
           memo?: string | null
           notes?: string | null
           po_number: string
+          request_id?: string | null
           ship_to_city?: string | null
           ship_to_name?: string | null
           ship_to_state?: string | null
@@ -627,6 +632,7 @@ export type Database = {
           memo?: string | null
           notes?: string | null
           po_number?: string
+          request_id?: string | null
           ship_to_city?: string | null
           ship_to_name?: string | null
           ship_to_state?: string | null
@@ -799,6 +805,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      create_numbered_invoice: {
+        Args: { p_invoice: Json; p_lines: Json; p_request_id: string }
+        Returns: Json
+      }
+      create_numbered_po: {
+        Args: { p_lines: Json; p_po: Json; p_request_id: string }
+        Returns: Json
+      }
       get_next_internal_po_number: {
         Args: Record<PropertyKey, never>
         Returns: string

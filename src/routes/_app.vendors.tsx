@@ -8,7 +8,8 @@ import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Plus, Search, Pencil, Trash2 } from "lucide-react";
 import { VendorDialog, type VendorForm } from "@/components/vendor-dialog";
-import { formatCurrency } from "@/lib/format";
+import { formatCurrency, todayPacific } from "@/lib/format";
+import { getVendorTotals, loadVendorBills, loadVendorExpenses } from "@/lib/vendor-totals";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
@@ -23,19 +24,19 @@ function VendorsPage() {
   const [editing, setEditing] = useState<VendorForm | null>(null);
   const qc = useQueryClient();
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError } = useQuery({
     queryKey: ["vendors"],
+    // Always reload on opening, so a bill or expense saved a moment ago is counted.
+    refetchOnMount: "always",
     queryFn: async () => {
-      const { data: v } = await supabase.from("vendors").select("*").order("company_name");
-      const { data: bills } = await supabase.from("bills").select("vendor_id,total,status");
-      const totals: Record<string, { spent: number; outstanding: number }> = {};
-      (bills || []).forEach((r: any) => {
-        if (!r.vendor_id) return;
-        totals[r.vendor_id] = totals[r.vendor_id] || { spent: 0, outstanding: 0 };
-        totals[r.vendor_id].spent += Number(r.total);
-        if (r.status === "unpaid") totals[r.vendor_id].outstanding += Number(r.total);
-      });
-      return (v || []).map((x: any) => ({ ...x, totals: totals[x.id] || { spent: 0, outstanding: 0 } }));
+      const [vendors, bills, expenses] = await Promise.all([
+        supabase.from("vendors").select("*").order("company_name"),
+        loadVendorBills(),
+        loadVendorExpenses(),
+      ]);
+      if (vendors.error) throw vendors.error;
+      const today = todayPacific();
+      return vendors.data.map((x) => ({ ...x, totals: getVendorTotals(x, bills, expenses, today) }));
     },
   });
 
@@ -75,13 +76,14 @@ function VendorsPage() {
                 <th className="px-4 py-3 text-left text-xs uppercase">Contact</th>
                 <th className="px-4 py-3 text-left text-xs uppercase">Email</th>
                 <th className="px-4 py-3 text-left text-xs uppercase">Phone</th>
-                <th className="px-4 py-3 text-right text-xs uppercase">Total Spent</th>
-                <th className="px-4 py-3 text-right text-xs uppercase">Outstanding</th>
+                <th className="px-4 py-3 text-right text-xs uppercase">Last 12 months</th>
+                <th className="px-4 py-3 text-right text-xs uppercase">I owe</th>
                 <th></th>
               </tr>
             </thead>
             <tbody>
               {isLoading ? <tr><td colSpan={7} className="p-6 text-center text-muted-foreground">Loading…</td></tr> :
+              isError ? <tr><td colSpan={7} className="p-10 text-center text-muted-foreground">Vendors could not be loaded. Refresh the page to try again.</td></tr> :
               filtered.length === 0 ? <tr><td colSpan={7} className="p-10 text-center text-muted-foreground">No vendors yet.</td></tr> :
               filtered.map((c: any) => (
                 <tr key={c.id} className="border-t border-border hover:bg-muted/30">
@@ -89,8 +91,8 @@ function VendorsPage() {
                   <td className="px-4 py-3">{c.contact_name || "—"}</td>
                   <td className="px-4 py-3">{c.email || "—"}</td>
                   <td className="px-4 py-3">{c.phone || "—"}</td>
-                  <td className="px-4 py-3 text-right">{formatCurrency(c.totals.spent)}</td>
-                  <td className="px-4 py-3 text-right font-medium">{formatCurrency(c.totals.outstanding)}</td>
+                  <td className="px-4 py-3 text-right">{formatCurrency(c.totals.last12.total)}</td>
+                  <td className={`px-4 py-3 text-right font-medium ${c.totals.owed > 0 ? "text-[#E24B4A]" : ""}`}>{formatCurrency(c.totals.owed)}</td>
                   <td className="px-4 py-3 text-right">
                     <div className="flex justify-end gap-1">
                       <Button variant="ghost" size="icon" onClick={() => { setEditing(c); setOpen(true); }}><Pencil className="h-4 w-4" /></Button>

@@ -117,7 +117,6 @@ export function ExpenseDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, expenseId]);
 
-  const isDirty = JSON.stringify(form) !== baseline;
   const set = <K extends keyof ExpenseForm>(k: K, v: ExpenseForm[K]) => setForm((p) => ({ ...p, [k]: v }));
 
   const categoryOptions = (categories as any[]).map((c) => ({ id: c.id, label: c.name }));
@@ -141,8 +140,11 @@ export function ExpenseDialog({
   };
 
   const vendorKey = normalizeVendorName(form.vendor_name);
-  const canAddVendor = vendorTyped && !!vendorKey && !!vendorList
+  const isSavedName = !!form.id || (vendorHistory || []).some((r) => normalizeVendorName(r.vendor_name) === vendorKey);
+  // Offered for names typed here or already on a saved expense. Never for untouched bank text.
+  const canAddVendor = (vendorTyped || isSavedName) && !!vendorKey && !!vendorList
     && !vendorList.some((v) => normalizeVendorName(v.company_name) === vendorKey);
+  const isDirty = JSON.stringify(form) !== baseline || (canAddVendor && addVendor);
 
   // Runs after the expense is saved. A failure here must never look like the expense failed.
   const addVendorToList = async (name: string) => {

@@ -56,7 +56,7 @@ export const FIRST_REPORT_YEAR = 2018;
 const PAGE_SIZE = 1000;
 
 /** Reads every page. Throws if any request fails, so a failure is never shown as $0. */
-async function loadAllPages<T>(
+export async function loadAllPages<T>(
   loadPage: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
 ): Promise<T[]> {
   const rows: T[] = [];

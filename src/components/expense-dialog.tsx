@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,6 +8,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { EntityCombobox } from "@/components/entity-combobox";
+import { VendorNameCombobox } from "@/components/vendor-name-combobox";
+import { Checkbox } from "@/components/ui/checkbox";
 import { NumberInput } from "@/components/number-input";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
@@ -16,6 +18,8 @@ import { shouldAllowDialogClose } from "@/lib/dialog";
 import { logActivity } from "@/lib/activity";
 import { Paperclip, X } from "lucide-react";
 import { todayPacific } from "@/lib/format";
+import { loadAllPages } from "@/lib/reports";
+import { lastCategoryFor, mergeVendorNames, normalizeVendorName } from "@/lib/vendor-names";
 
 type ExpenseForm = {
   id?: string;
@@ -47,14 +51,46 @@ export function ExpenseDialog({
   const [baseline, setBaseline] = useState("");
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  // True only when the current vendor text was typed by hand (not picked, not prefilled).
+  const [vendorTyped, setVendorTyped] = useState(false);
+  const [addVendor, setAddVendor] = useState(false);
+  // The category this form filled in by itself. Cleared when the user chooses one.
+  const autoCategoryRef = useRef("");
 
   const { data: categories = [] } = useQuery({
     queryKey: ["expense-categories"],
     queryFn: async () => (await supabase.from("expense_categories").select("id,name").order("sort_order").order("name")).data || [],
   });
 
+  const { data: vendorList } = useQuery({
+    queryKey: ["vendors", "names"],
+    enabled: open,
+    queryFn: () => loadAllPages((from, to) =>
+      supabase.from("vendors").select("company_name").order("company_name").order("id").range(from, to)),
+  });
+
+  // Newest first, so the first row for a vendor holds the category used last time.
+  const { data: vendorHistory } = useQuery({
+    queryKey: ["expenses", "vendor-history"],
+    enabled: open,
+    queryFn: () => loadAllPages((from, to) =>
+      supabase.from("expenses").select("vendor_name,category_id")
+        .order("expense_date", { ascending: false })
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(from, to)),
+  });
+
+  const vendorNames = useMemo(
+    () => mergeVendorNames((vendorList || []).map((v) => v.company_name), vendorHistory || []),
+    [vendorList, vendorHistory],
+  );
+
   useEffect(() => {
     if (!open) return;
+    setVendorTyped(false);
+    setAddVendor(false);
+    autoCategoryRef.current = "";
     (async () => {
       if (expenseId) {
         const { data } = await supabase.from("expenses").select("*").eq("id", expenseId).single();
@@ -85,6 +121,43 @@ export function ExpenseDialog({
   const set = <K extends keyof ExpenseForm>(k: K, v: ExpenseForm[K]) => setForm((p) => ({ ...p, [k]: v }));
 
   const categoryOptions = (categories as any[]).map((c) => ({ id: c.id, label: c.name }));
+
+  const typeVendor = (text: string) => {
+    // The vendor is changing, so drop a category this form filled in for the old one.
+    const wasAuto = !!form.category_id && form.category_id === autoCategoryRef.current;
+    autoCategoryRef.current = "";
+    setForm((p) => ({ ...p, vendor_name: text, category_id: wasAuto ? "" : p.category_id }));
+    setVendorTyped(true);
+  };
+
+  const pickVendor = (name: string) => {
+    setVendorTyped(false);
+    setAddVendor(false);
+    // Fill a blank category, or replace one this form filled in. Never one the user chose.
+    const canFill = !form.category_id || form.category_id === autoCategoryRef.current;
+    const last = canFill ? lastCategoryFor(name, vendorHistory || []) : "";
+    if (canFill) autoCategoryRef.current = last;
+    setForm((p) => ({ ...p, vendor_name: name, category_id: canFill ? last : p.category_id }));
+  };
+
+  const vendorKey = normalizeVendorName(form.vendor_name);
+  const canAddVendor = vendorTyped && !!vendorKey && !!vendorList
+    && !vendorList.some((v) => normalizeVendorName(v.company_name) === vendorKey);
+
+  // Runs after the expense is saved. A failure here must never look like the expense failed.
+  const addVendorToList = async (name: string) => {
+    try {
+      const { data, error } = await supabase.from("vendors")
+        .insert({ company_name: name, payment_terms: "Net 30" }).select().single();
+      if (error) throw error;
+      await logActivity("create", "vendor", data.id, `Added vendor ${name}`);
+      qc.invalidateQueries({ queryKey: ["vendors"] });
+      qc.invalidateQueries({ queryKey: ["vendors-mini"] });
+      toast.success("Vendor added");
+    } catch (e: any) {
+      toast.error(`Expense saved, but the vendor was not added: ${e.message}`);
+    }
+  };
 
   const upload = async (file: File) => {
     setUploading(true);
@@ -130,6 +203,7 @@ export function ExpenseDialog({
       await logActivity(form.id ? "update" : "create", "expense", id!, `${form.id ? "Updated" : "Created"} expense for ${form.vendor_name}`);
       qc.invalidateQueries({ queryKey: ["expenses"] });
       toast.success("Expense saved");
+      if (canAddVendor && addVendor) await addVendorToList(payload.vendor_name);
       setBaseline(JSON.stringify(form));
       onSaved?.(id!);
       onOpenChange(false);
@@ -159,16 +233,31 @@ export function ExpenseDialog({
               <Input type="date" value={form.expense_date} onChange={(e) => set("expense_date", e.target.value)} />
             </div>
             <div className="space-y-1.5"><Label className="text-xs">Vendor / Company *</Label>
-              <Input value={form.vendor_name} onChange={(e) => set("vendor_name", e.target.value)} placeholder="e.g. Acme Supplies" />
+              <VendorNameCombobox
+                value={form.vendor_name}
+                onType={typeVendor}
+                onPick={pickVendor}
+                names={vendorNames}
+                placeholder="e.g. Acme Supplies"
+              />
+              {canAddVendor && (
+                <label className="flex items-center gap-2 pt-1 text-sm cursor-pointer">
+                  <Checkbox checked={addVendor} onCheckedChange={(v) => setAddVendor(v === true)} />
+                  Also add to my vendor list
+                </label>
+              )}
             </div>
             <div className="space-y-1.5"><Label className="text-xs">Category *</Label>
               <EntityCombobox
                 value={form.category_id || null}
-                onChange={(id) => set("category_id", id || "")}
+                onChange={(id) => { autoCategoryRef.current = ""; set("category_id", id || ""); }}
                 options={categoryOptions}
                 placeholder="Select category…"
                 emptyMessage="No categories found"
               />
+              {!!form.category_id && form.category_id === autoCategoryRef.current && (
+                <p className="text-xs text-muted-foreground">Same as last time. You can change it.</p>
+              )}
             </div>
             <div className="space-y-1.5"><Label className="text-xs">Amount *</Label>
               <NumberInput value={form.amount} onChange={(n) => set("amount", n)} minDecimals={2} maxDecimals={2} placeholder="0.00" />

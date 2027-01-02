@@ -1,5 +1,5 @@
 # Current tasks
 
-- [x] Clean up PDF and CSV report formatting.
-- [x] Replace Home numbers with shared report totals and open-balance cards; add overdue attention items.
-- [x] Compare five ranges with Reports, check simulated data and three widths, and inspect 2022 downloads.
+- [x] Copy the four supplied email and numbering file changes exactly.
+- [ ] Save N8N_EMAIL_KEY through the secure form.
+- [ ] Check the build and tests without sending email or changing records.

@@ -24,6 +24,7 @@ import { Route as AppSettingsRouteImport } from './routes/_app.settings'
 import { Route as AppVendorsRouteImport } from './routes/_app.vendors'
 import { Route as ApiCommandCenterRouteImport } from './routes/api.command-center'
 import { Route as ApiInvoiceStatusRouteImport } from './routes/api.invoice-status'
+import { Route as ApiSendEmailRouteImport } from './routes/api.send-email'
 import { Route as AppBillsIdRouteImport } from './routes/_app.bills.$id'
 import { Route as AppClientsIdRouteImport } from './routes/_app.clients_.$id'
 import { Route as AppInvoicesIdRouteImport } from './routes/_app.invoices.$id'
@@ -104,6 +105,11 @@ const ApiInvoiceStatusRoute = ApiInvoiceStatusRouteImport.update({
   path: '/api/invoice-status',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiSendEmailRoute = ApiSendEmailRouteImport.update({
+  id: '/api/send-email',
+  path: '/api/send-email',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppBillsIdRoute = AppBillsIdRouteImport.update({
   id: '/$id',
   path: '/$id',
@@ -145,6 +151,7 @@ export interface FileRoutesByFullPath {
   '/vendors': typeof AppVendorsRoute
   '/api/command-center': typeof ApiCommandCenterRoute
   '/api/invoice-status': typeof ApiInvoiceStatusRoute
+  '/api/send-email': typeof ApiSendEmailRoute
   '/bills/$id': typeof AppBillsIdRoute
   '/clients/$id': typeof AppClientsIdRoute
   '/invoices/$id': typeof AppInvoicesIdRoute
@@ -166,6 +173,7 @@ export interface FileRoutesByTo {
   '/vendors': typeof AppVendorsRoute
   '/api/command-center': typeof ApiCommandCenterRoute
   '/api/invoice-status': typeof ApiInvoiceStatusRoute
+  '/api/send-email': typeof ApiSendEmailRoute
   '/bills/$id': typeof AppBillsIdRoute
   '/clients/$id': typeof AppClientsIdRoute
   '/invoices/$id': typeof AppInvoicesIdRoute
@@ -189,6 +197,7 @@ export interface FileRoutesById {
   '/_app/vendors': typeof AppVendorsRoute
   '/api/command-center': typeof ApiCommandCenterRoute
   '/api/invoice-status': typeof ApiInvoiceStatusRoute
+  '/api/send-email': typeof ApiSendEmailRoute
   '/_app/bills/$id': typeof AppBillsIdRoute
   '/_app/clients_/$id': typeof AppClientsIdRoute
   '/_app/invoices/$id': typeof AppInvoicesIdRoute
@@ -212,6 +221,7 @@ export interface FileRouteTypes {
     | '/vendors'
     | '/api/command-center'
     | '/api/invoice-status'
+    | '/api/send-email'
     | '/bills/$id'
     | '/clients/$id'
     | '/invoices/$id'
@@ -233,6 +243,7 @@ export interface FileRouteTypes {
     | '/vendors'
     | '/api/command-center'
     | '/api/invoice-status'
+    | '/api/send-email'
     | '/bills/$id'
     | '/clients/$id'
     | '/invoices/$id'
@@ -255,6 +266,7 @@ export interface FileRouteTypes {
     | '/_app/vendors'
     | '/api/command-center'
     | '/api/invoice-status'
+    | '/api/send-email'
     | '/_app/bills/$id'
     | '/_app/clients_/$id'
     | '/_app/invoices/$id'
@@ -268,6 +280,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   ApiCommandCenterRoute: typeof ApiCommandCenterRoute
   ApiInvoiceStatusRoute: typeof ApiInvoiceStatusRoute
+  ApiSendEmailRoute: typeof ApiSendEmailRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -375,6 +388,13 @@ declare module '@tanstack/react-router' {
       path: '/api/invoice-status'
       fullPath: '/api/invoice-status'
       preLoaderRoute: typeof ApiInvoiceStatusRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/send-email': {
+      id: '/api/send-email'
+      path: '/api/send-email'
+      fullPath: '/api/send-email'
+      preLoaderRoute: typeof ApiSendEmailRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_app/bills/$id': {
@@ -488,6 +508,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   ApiCommandCenterRoute: ApiCommandCenterRoute,
   ApiInvoiceStatusRoute: ApiInvoiceStatusRoute,
+  ApiSendEmailRoute: ApiSendEmailRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

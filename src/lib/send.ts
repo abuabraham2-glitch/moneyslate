@@ -32,14 +32,18 @@ export async function sendDocumentEmail(params: {
     return { ok: true, pdfUrl, skipped: true, reason: "No webhook URL configured" };
   }
 
+  // Our own server adds the n8n key and passes this on. The key never reaches the browser.
+  const { data: auth } = await supabase.auth.getSession();
   try {
-    const res = await fetch(url, {
+    const res = await fetch("/api/send-email", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${auth.session?.access_token ?? ""}` },
       body: JSON.stringify(payload),
     });
-    return { ok: res.ok, status: res.status, pdfUrl };
-  } catch (e: any) {
-    return { ok: false, error: e?.message || "Webhook failed", pdfUrl };
+    const result = await res.json().catch(() => null);
+    if (res.ok && result?.success === true) return { ok: true, status: res.status, pdfUrl };
+    return { ok: false, status: res.status, error: result?.error || `Money Slate returned ${res.status}`, pdfUrl };
+  } catch {
+    return { ok: false, error: "No answer. Check that the email did not go out before sending again", pdfUrl };
   }
 }

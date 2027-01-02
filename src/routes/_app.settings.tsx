@@ -47,6 +47,7 @@ function SettingsPage() {
   };
 
   const regenerateKey = async () => {
+    if (!confirm("Replace the API key? The Command Center stops working with Money Slate until you put the new key in its settings.")) return;
     const newKey = Array.from(crypto.getRandomValues(new Uint8Array(24))).map((b) => b.toString(16).padStart(2, "0")).join("");
     const { error } = await supabase.from("settings").update({ command_center_api_key: newKey }).eq("id", form.id);
     if (error) toast.error(error.message);
